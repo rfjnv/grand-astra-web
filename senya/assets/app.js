@@ -20,4 +20,3 @@
   lightbox.addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)});
   lightbox.addEventListener('close',()=>opener?.focus());
 })();
-
