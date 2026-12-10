@@ -1,4 +1,8 @@
 (() => {
+  // opening curtain: take it out of the page once it has played
+  const cur = document.querySelector('.curtain');
+  if (cur) setTimeout(() => cur.remove(), 2400);
+
   // mobile menu: toggle, close on link, Escape returns focus to the button
   const burger = document.querySelector('.burger'), nav = document.getElementById('nav');
   if (burger) {
