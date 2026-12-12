@@ -347,3 +347,24 @@ figure[data-lb]:focus-visible{outline-offset:4px}
 @keyframes rise{from{transform:translateY(112%)}to{transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media (max-width:600px){.curtain img{height:58px}.curtain b{font-size:17px}@keyframes rule{to{width:140px}}}
+
+/* ---------- Project 8V (renders + simplified scheme) */
+.pf-8v{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:calc(var(--gut) * 2);margin-top:var(--gap);padding-top:var(--gap);border-top:1px solid var(--rule);align-items:end}
+.pf-8v .ph{aspect-ratio:16/10}
+.pf-8v-tx h3{margin:0 0 14px}
+.pf-8v-tx p:not(.lbl){margin:0 0 22px;color:var(--mute)}
+.v8g{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.v8g .ph{aspect-ratio:auto}
+.v8g .ph img{height:auto}
+.v8s{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:calc(var(--gut) * 2);align-items:start}
+.v8s-fig img{display:block;width:100%;height:auto;border:1px solid var(--rule)}
+.v8s-fig figcaption{font-size:13px;color:var(--mute);margin-top:10px}
+.v8s-leg{list-style:none;margin:0 0 22px;padding:0}
+.v8s-leg li{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--rule)}
+.v8s-leg li:last-child{border-bottom:1px solid var(--rule)}
+.v8s-leg b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#26382e;color:#fff;font-size:14px}
+.v8s-red{display:flex;align-items:center;gap:14px;margin:0 0 26px}
+.v8s-red i{flex:none;width:30px;height:0;border-top:4px solid #9b4c43}
+@media (max-width:900px){.pf-8v,.v8s{grid-template-columns:1fr;gap:var(--gap)}}
+@media (max-width:700px){.pf-8v .ph{aspect-ratio:4/5}.v8h{min-height:86svh}}
+@media (max-width:560px){.v8g{grid-template-columns:1fr}}
