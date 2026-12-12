@@ -1,0 +1,25 @@
+.basys-card .photo-link img,.basys-panel .property-visual img{object-position:50% 56%}
+.basys-page{--basys-ink:#18271f;--basys-muted:#515c54;--basys-rule:#cbd0c8;--basys-surface:#e8e9e1;margin-block:clamp(1.7rem,4vw,3.7rem) clamp(3rem,8vw,7rem)}
+.basys-page.basys-dark{--basys-ink:#f1f2eb;--basys-muted:#b7beb5;--basys-rule:#48544a;--basys-surface:#222b24}
+.basys-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,43%);gap:clamp(1.6rem,6vw,6rem);align-items:center}
+.basys-hero img,.basys-concept img{width:100%;height:auto;display:block}
+.basys-intro h1{margin:.3rem 0 .65rem;color:var(--basys-ink);font-size:clamp(2.85rem,8vw,7.7rem);line-height:.95;overflow-wrap:anywhere}
+.basys-kicker,.basys-back{color:var(--basys-muted);font-size:.75rem;letter-spacing:.105em;text-transform:uppercase}
+.basys-back{display:inline-block;margin-bottom:clamp(1.2rem,4vw,3rem);text-underline-offset:3px}
+.basys-back:hover{text-decoration:underline}
+.basys-lead{font-size:clamp(1rem,2vw,1.3rem);color:var(--basys-muted);margin:0 0 1.65rem}
+.basys-facts{margin:0 0 1.65rem;padding:0;border-top:1px solid var(--basys-rule)}
+.basys-facts div{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--basys-rule);padding:.75rem 0}
+.basys-facts dt{color:var(--basys-muted);font-size:.91rem}
+.basys-facts dd{margin:0;white-space:nowrap;font-size:clamp(1.02rem,2vw,1.4rem);font-weight:650;color:var(--basys-ink)}
+.basys-page figure{margin:0;min-width:0}
+.basys-page figcaption{font-size:.84rem;color:var(--basys-muted);margin-top:.5rem}
+.basys-photo{display:block;width:100%;padding:0;border:0;background:var(--basys-surface);cursor:zoom-in}
+.basys-photo:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.basys-gallery,.basys-concept{margin-top:clamp(3rem,7vw,6rem)}
+.basys-page h2{color:var(--basys-ink);font-size:clamp(1.9rem,4vw,4rem);line-height:1.05;margin:0 0 1.05rem}
+.basys-gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.9rem,3vw,2rem)}
+.basys-gallery-grid img{display:block;width:100%;height:auto}
+.basys-concept{border-top:1px solid var(--basys-rule);padding-top:clamp(1.4rem,4vw,3.5rem);display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,36%);align-items:start;gap:clamp(1.25rem,4vw,4rem)}
+.basys-concept-copy p{color:var(--basys-muted);max-width:39ch}
+@media(max-width:700px){.basys-hero,.basys-gallery-grid,.basys-concept{grid-template-columns:1fr}.basys-cover,.basys-concept figure{max-width:430px;width:100%;margin-inline:auto}.basys-intro h1{font-size:clamp(2.65rem,11vw,4.4rem)}}
