@@ -15,5 +15,7 @@
 @media(max-width:360px){:root{--gap:17px}.hero h1{font-size:45px}.hero{min-height:690px}.navend{gap:5px}.navshell .brand img{width:142px}.stats span{font-size:34px}.sectionhead h2{font-size:39px}.tabtitle{font-size:16px}.tabarea{font-size:10px}.tabno{font-size:9px}.portfolio-tab{grid-template-columns:15px minmax(0,1fr) 6px}.roles{grid-template-columns:1fr}.footergrid{grid-template-columns:1fr}.footergrid>a{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-/* Match the two archival frames around the outlined site, excluding the off-site map pin. */
-.compare-stage img[src$="sat-2017.webp"],.compare-stage img[src$="sat-2025.webp"]{inset:-16.541353% auto auto -36.090226%;width:136.090226%;height:136.090226%;max-width:none}
+/* Center both archival images on the site while leaving the off-site pin outside the frame. */
+.comparison:has(img[src$="sat-2025.webp"]){max-width:760px}
+.compare-stage:has(img[src$="sat-2025.webp"]){aspect-ratio:86/93}
+.compare-stage img[src$="sat-2017.webp"],.compare-stage img[src$="sat-2025.webp"]{inset:-21.505376% auto auto -55.232558%;width:210.465116%;height:145.967742%;max-width:none}

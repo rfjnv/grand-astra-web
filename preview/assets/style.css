@@ -15,5 +15,7 @@
 @media(max-width:350px){:root{--space:16px}.hero h1{font-size:44px}.stats-grid strong{font-size:30px}.foot-main{grid-template-columns:1fr}.foot-main>a{grid-column:auto}.contact-actions{gap:8px}.contact-actions .button{padding:10px 12px}.image-caption{font-size:11px}.format{grid-template-columns:1fr}.format>div:first-child{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
-/* Match the two archival frames around the outlined site, excluding the off-site map pin. */
-.compare-image img[src$="sat-2017.webp"],.compare-image img[src$="sat-2025.webp"]{inset:-16.541353% auto auto -36.090226%;width:136.090226%;height:136.090226%;max-width:none}
+/* Center both archival images on the site while leaving the off-site pin outside the frame. */
+.compare:has(img[src$="sat-2025.webp"]){max-width:760px}
+.compare-image:has(img[src$="sat-2025.webp"]){aspect-ratio:86/93}
+.compare-image img[src$="sat-2017.webp"],.compare-image img[src$="sat-2025.webp"]{inset:-21.505376% auto auto -55.232558%;width:210.465116%;height:145.967742%;max-width:none}
