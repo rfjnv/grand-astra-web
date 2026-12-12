@@ -1,0 +1,12 @@
+/* Mirabad photographs */
+.mir-hero img{object-position:61% 42%}
+.mir-gallery button{cursor:zoom-in}
+
+.detail-hero.mir-detail .hero-photo img{object-position:62% 38%}
+@media(min-width:701px){.mir-gallery .gallery-item:last-child{grid-column:1/-1}.mir-gallery .gallery-item:last-child img{aspect-ratio:2/1}}
+@media(max-width:700px){
+.detail-hero.mir-detail{display:block;min-height:0}
+.detail-hero.mir-detail .hero-photo{position:relative;inset:auto;aspect-ratio:4/3}
+.detail-hero.mir-detail .hero-photo img{display:block;transform:none}
+.detail-hero.mir-detail .hero-shade{display:none}
+}

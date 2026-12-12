@@ -1,0 +1,8 @@
+/* Mirabad photographs */
+.mir-hero img{object-position:61% 42%}
+.mir-gallery button{cursor:zoom-in}
+
+.mir-hero.project-cover{aspect-ratio:1.65}
+.mir-gallery .gallery-photo:first-child{grid-column:auto}
+.mir-gallery .gallery-photo img,.mir-gallery .gallery-photo:first-child img{aspect-ratio:3/2;object-fit:cover}
+@media(max-width:700px){.mir-hero.project-cover{aspect-ratio:4/3}}
