@@ -19,3 +19,7 @@
 .compare:has(img[src$="sat-2025.webp"]){max-width:760px}
 .compare-image:has(img[src$="sat-2025.webp"]){aspect-ratio:86/93}
 .compare-image img[src$="sat-2017.webp"],.compare-image img[src$="sat-2025.webp"]{inset:-21.505376% auto auto -55.232558%;width:210.465116%;height:145.967742%;max-width:none}
+
+/* Keep the building area and its unit inside one stat column. */
+.stats-grid .stat-building-area>strong{white-space:nowrap;font-size:clamp(27px,4vw,64px)}
+@media(max-width:700px){.stats-grid .stat-building-area>strong{font-size:clamp(27px,7.8vw,44px)}}
