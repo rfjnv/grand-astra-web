@@ -1,0 +1,447 @@
+// Camera convention: positive yaw clockwise from -Z, positive pitch looks up.
+let walking=false,walkingFast=false
+const walker={x:0,z:0,heading:0,tilt:0,height:1.68,step:0}
+const walkKeys=new Set(),stick={x:0,y:0}
+const clampWalk=(v,l,h)=>Math.max(l,Math.min(h,v))
+const barriers=[]
+function distanceSq(x,z,a,b){
+ const dx=b[0]-a[0],dz=b[1]-a[1],t=clampWalk(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1)
+ return (x-a[0]-t*dx)**2+(z-a[1]-t*dz)**2
+}
+for(const [g,c,pts] of faces){
+ if(g!=='landscape'||!['#584a39','#94a077','#373e3c'].includes(c))continue
+ const X=pts.map(p=>p[0]),Z=pts.map(p=>p[2])
+ barriers.push([Math.min(...X),Math.max(...X),Math.min(...Z),Math.max(...Z)])
+}
+function outsideOK(x,z){
+ if(x< -43||x>46||z< -37||z>29)return false
+ let inside=false
+ for(let i=0;i<F.length;i++){
+  let a=F[i],b=F[(i+1)%F.length]
+  if(distanceSq(x,z,a,b)<.78**2)return false
+  if((a[1]>z)!=(b[1]>z)&&x<a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]))inside=!inside
+ }
+ if(inside)return false
+ for(const [X,Z,a,w,d] of obstacles){
+  const u=(x-X)*Math.cos(a)+(z-Z)*Math.sin(a),v=(z-Z)*Math.cos(a)-(x-X)*Math.sin(a)
+  if(Math.abs(u)<w+.26&&Math.abs(v)<d+.26)return false
+ }
+ for(const [l,r,t,b] of barriers)if(x>l-.3&&x<r+.3&&z>t-.3&&z<b+.3)return false
+ return true
+}
+function outsideHeight(x,z){
+ const E=edges[1],dx=x-F[1][0],dz=z-F[1][1],u=dx*E.a+dz*E.b,n=dx*E.b-dz*E.a
+ if(Math.abs(x-sideDoor)<1.2&&z< -16.35&&z> -17.88)return z> -17.36?0:z> -17.62?-.1:-.2
+ if(n>0&&n<1.72&&u>=8.068&&u<=12.292)return n<1.49?0:-.16
+ if(n>.18&&n<1.185&&u>4.618&&u<8.068)return -.32*(8.068-u)/3.45
+ return -.32
+}
+function placeWalker(where){
+ const [x,,z]=street(6.25,0,23)
+ const [a,,b]=street(10.18,0,0)
+ const [X,Z,tx,tz,look]=where==='park'?[-1.65,-21.17,2.6,-23.35,-.135]:where==='garden'?[-29,-25.8,-38,-26,.02]:where==='court'?[-4,14,-14,2,.34]:where==='side'?[16,-31,1,-16,.42]:[x,z,a,b,.47]
+ Object.assign(walker,{x:X,z:Z,heading:Math.atan2(tx-X,Z-tz),tilt:look,step:0,height:1.68+outsideHeight(X,Z)})
+}
+function advance(dx,dz){
+ const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1))
+ for(let j=0;j<count;j++){
+  let {x,z}=walker
+  if(accessible(x+dx/count,z+dz/count)){walker.x+=dx/count;walker.z+=dz/count}
+  else{
+   for(let k=0;k<F.length;k++){
+    if(distanceSq(x,z,F[k],F[(k+1)%F.length])>1.1)continue
+    const {a,b}=edges[k],along=(dx*a+dz*b)/count
+    if(accessible(x+a*along,z+b*along)){walker.x+=a*along;walker.z+=b*along}
+    break
+   }
+   if(x===walker.x&&z===walker.z){
+    if(accessible(x+dx/count,z))walker.x+=dx/count
+    if(accessible(walker.x,z+dz/count))walker.z+=dz/count
+   }
+  }
+  walker.height=1.68+elevation(walker.x,walker.z)
+  walker.step+=Math.hypot(walker.x-x,walker.z-z)*4.4
+ }
+
+}
+function walkCamera(w,h){
+ let {heading,tilt,x,z,height}=walker
+ const s=Math.sin(heading),c=Math.cos(heading),t=Math.sin(tilt),v=Math.cos(tilt)
+ // Lean towards the glass as the visitor approaches a window and looks out.
+ if(indoor()&&storey()>=0){
+  for(const i of [0,1,6]){
+   const e=edges[i],dx=x-F[i][0],dz=z-F[i][1],u=dx*e.a+dz*e.b,d=dz*e.a-dx*e.b
+   if(d<.5||d>1.03||!windowSpans[storey()].some(([id,l,r])=>id===i&&u>l+.13&&u<r-.13))continue
+   const move=(d+.012+.14*clampWalk((-tilt-.65)*1.9,0,1))*clampWalk((1.03-d)/.32,0,1)*clampWalk((s*e.b+c*e.a-.28)/.55,0,1)
+   x+=move*e.b;z-=move*e.a
+  }
+ }
+ const R=[c,0,s],U=[-s*t,v,c*t],D=[v*s,t,-v*c]
+ const f=Math.min(h*.60,w*.80),near=.025,far=390
+ const rows=[R,U,D].map(([i,j,k])=>[i,j,k,-i*x-j*height-k*z])
+ const mat=[]
+ for(let i=0;i<4;i++)mat.push(2*f/w*rows[0][i],2*f/h*rows[1][i],(far+near)/(far-near)*rows[2][i]-(i===3?2*near*far/(far-near):0),rows[2][i])
+ return {rows,mat,f,near,horizon:h/2+Math.tan(tilt)*f}
+}
+// Additional ground and distant massing belong to the walk only.
+const surroundings=[]
+function scenery(color,...p){surroundings.push(['context',color,p,6])}
+for(const [l,r,b,t] of [[-200,200,-200,-16.35],[-200,200,16.35,200],[-200,-28.173,-16.35,16.35],[28.176,200,-16.35,16.35]])scenery('#b6b6a6',[l,-.43,b],[r,-.43,b],[r,-.43,t],[l,-.43,t])
+for(const [l,r,c] of [[0,1.8,'#d2cfc6'],[1.8,10.2,'#656666'],[10.2,11.7,'#d2cfc6']])scenery(c,street(-150,-.35,l),street(150,-.35,l),street(150,-.35,r),street(-150,-.35,r))
+for(let k=-35;k<36;k++)if(k< -5||k>6)scenery('#eeeae0',street(k*3.6,-.335,5.95),street(k*3.6+1.55,-.335,5.95),street(k*3.6+1.55,-.335,6.05),street(k*3.6,-.335,6.05))
+for(let i=0;i<80;i++){
+ const p=i*Math.PI/40,q=p+Math.PI/40,r=97+Math.sin(i*78)*9,h=6+5*(1+Math.cos(i*637))
+ const a=r*Math.sin(p),b=r*Math.cos(p),c=r*Math.sin(q),d=r*Math.cos(q)
+ scenery(['#c3c6c5','#d1ccc1','#c4c8ca'][i%3],[a,-1,b],[c,-1,d],[c,h,d],[a,h,b])
+ scenery('#b1b8b7',[a,-1,b],[a*1.24,-1,b*1.24],[a*1.24,h,b*1.24],[a,h,b])
+ scenery('#aeb7b7',[c,-1,d],[c*1.24,-1,d*1.24],[c*1.24,h,d*1.24],[c,h,d])
+}
+// Sheet 2 basement registered to grid 9 and row Ж. Floor index -1 = basement.
+const basement=[[-41.98,-30.02],[-11.94,-30.02],[-8.23,-26.73],[11.49,-26.73],[28.18,1.13],[12.53,2.05],[-12.57,2.05],[-12.57,16.35],[-35.66,16.35],[-35.66,-16.55],[-41.98,-16.55]]
+const cores=[
+ {x:12.53,X:15.03,z:-16.15,toe:-12.82,end:-11.59,exit:1},
+ {x:-8.03,X:-5.28,z:-16.15,toe:-12.82,end:-11.59,exit:-1},
+ {x:-27.97,X:-25.47,z:2.75,toe:6.12,end:7.25,exit:1},
+ {x:-35.47,X:-32.97,z:2.75,toe:6.12,end:7.25,exit:1}
+]
+for(let c of cores){c.mid=(c.x+c.X)/2;c.land=c.z+1.05}
+const floors={}
+function datum(f){return f===-1?-3.30:levels[f]}
+function floorPlan(f){
+ const walls=[],cols=[],fixtures=[],poly=f<0?basement:F
+ function box(x,X,z,Z,k='wall'){walls.push({x,X,z,Z,k})}
+ function V(x,z,Z,door=NaN,w=.97,k='wall'){
+  if(isNaN(door))box(x-.075,x+.075,z,Z,k)
+  else{V(x,z,door-w/2);V(x,door+w/2,Z);box(x-.08,x+.08,door-w/2,door+w/2,'door')}
+ }
+ function H(z,x,X){box(x,X,z-.075,z+.075)}
+ function column(x,z){cols.push([x,z]);box(x-.2,x+.2,z-.2,z+.2,'col')}
+ const axis=[-23.47,-17.47,-11.47,-5.47,.53,6.53,12.53,17.53]
+ for(let z of [-10.15,-4.15])for(let x of axis)column(x,z)
+ for(let x of [-23.47,-17.47])for(let z of [2.75,9.75])column(x,z)
+ for(let z of [-16.15,1.85])for(let x of axis)column(x,z)
+ column(20.74,-10.15);column(24.07,-4.15)
+ if(f<0){
+  for(let x of [-39.97,-33.97,-27.97,...axis]){
+   if(x<12)column(x,-22.75)
+   if(x< -26)column(x,-16.75)
+   if(x>=-34&&x< -26)for(let z of [-16.15,-10.15,-4.15,1.85,9.75])column(x,z)
+  }
+  for(let x of [-33.97,-27.97,-23.47,-17.47,-11.47,-5.47,.53,6.53])column(x,-16.75)
+ }else{
+  box(-14.22,-11.72,-15.91,-13.41,'shaft')
+  box(-27.72,-25.22,10.02,12.52,'shaft')
+  H(13.2,-27.98,-23.55);H(14.55,-27.98,-23.55)
+  for(let z of [13.2,14.55]){
+   V(-23.55,z,z+1.32,z+.66,.87)
+   V(-25.52,z,z+1.32,z+.66,.73)
+   V(-26.72,z,z+1.32,z+.65,.72)
+   fixtures.push([-27.4,z+.66],[-26.12,z+.66],[-24.56,z+.28])
+  }
+ }
+ // Shaft 2 x 2 m plus vestibule. Entrance on east.
+ box(12.82,15.18,-9.85,-7.49,'lift')
+ H(-9.77,15.18,16.36);H(-7.56,15.18,16.36)
+ V(16.31,-9.77,-7.56,-8.66,1.02)
+ if(f===0){
+  V(12.53,-16.15,1.85)
+  H(-4.15,12.53,24.23)
+  H(-13.15,15.03,19.33)
+  V(15.08,-16.13,-13.15,-13.71,.9)
+  H(-9.99,12.53,15.23);V(15.23,-11.59,-10,-10.78,.88)
+  H(-7.23,12.53,15.23);H(-5.65,12.53,15.23)
+  V(15.23,-7.23,-4.12,-6.38,.92)
+  for(let k=0;k<3;k++){
+   let x=12.62+.87*k
+   V(x,-5.65,-4.19);fixtures.push([x+.43,-4.65])
+  }
+  fixtures.push([13.3,-6.96],[14.25,-6.96])
+ }
+ const active=f<0?[0,1,3]:[0,1,2]
+ for(let id of active){
+  let {x,X,z,toe,end,exit}=cores[id]
+  V(x,z,exit===1?end:toe);V(X,z,exit===1?toe:end)
+  H(end,x,X);H(z,x,X)
+ }
+ return {poly,walls,active,cols,fixtures}
+}
+for(let f=-1;f<7;f++)floors[f]=floorPlan(f)
+function doorCoords(x,z){
+ const {a,b}=edges[1],dx=x-F[1][0],dz=z-F[1][1]
+ return [dx*a+dz*b,dx*b-dz*a]
+}
+function inPlan(x,z,poly=F){
+ let yes=false
+ for(let i=0;i<poly.length;i++){
+  const [a,b]=poly[i],[c,d]=poly[(i+1)%poly.length]
+  if((b>z)!=(d>z)&&x<a+(c-a)*(z-b)/(d-b))yes=!yes
+ }
+ return yes
+}
+function storey(){const y=walker.height-1.68;return y< -1.65?-1:clampWalk(Math.round(y/5.3),0,6)}
+function indoor(){return inPlan(walker.x,walker.z,floors[storey()].poly)}
+function stairs(x,z){return cores.find(c=>x>=c.x&&x<=c.X&&z<c.toe&&z>=c.z)}
+function elevation(x,z){
+ const y=walker.height-1.68,f=storey()
+ if(!inPlan(x,z,floors[f].poly))return outsideHeight(x,z)
+ const c=stairs(x,z)
+ if(!c||f<0&&c===cores[2])return datum(f)
+ const d=z<=c.land?1:(c.toe-z)/(c.toe-c.land),phase=(x<c.mid?d:2-d)*.5
+ let best=Infinity
+ for(let k=c===cores[2]?0:-1;k<(c===cores[3]?0:6);k++){
+  const h=datum(k)+(datum(k+1)-datum(k))*phase
+  if(Math.abs(h-y)<Math.abs(best-y))best=h
+ }
+ return best
+}
+function blocked(f,x,z){
+ if(f>0&&typeof furnished!=="undefined"&&furnished&&officeHit(x,z))return true
+ const {poly,walls}=floors[f]
+ for(let i=0;i<poly.length;i++)if(distanceSq(x,z,poly[i],poly[(i+1)%poly.length])<(f>=0&&i===1?.62:.39)**2)return true
+ if(walls.some(b=>b.k!=='door'&&x>b.x-.195&&x<b.X+.195&&z>b.z-.195&&z<b.Z+.195))return true
+ return cores.some(c=>z>=c.land-.195&&z<c.toe+.16&&Math.abs(x-c.mid)<.19)
+}
+function accessible(x,z){
+ const f=storey(),poly=floors[f].poly,[u,n]=doorCoords(x,z)
+ if(f===0&&Math.abs(x-sideDoor)<.46&&Math.abs(z+16.35)<1.35)return true
+ if(f===0&&Math.abs(u-10.18)<.85&&Math.abs(n)<1.42)return true
+ if(!inPlan(x,z,poly))return f===0&&outsideOK(x,z)
+ if(blocked(f,x,z))return false
+ const c=stairs(x,z)
+ if(c===cores[3])return false
+ if(x>12.48&&z> -4.15&&f<=0)return false
+ if(f===0&&x>12.45&&z> -4.32)return false
+ return Math.abs(elevation(x,z)-(walker.height-1.68))<.23
+}
+function roomAt(f,spot){
+ let x,z,h=0,t=-.07
+ if(f===-1&&['park','garden','street','hall'].includes(spot))spot='production'
+ if(spot==='street'||spot==='exit'){
+  const [X,,Z]=street(f?12.1:4.28,0,-.69),[a,,b]=street(10.18,0,-2.5)
+  x=spot==='exit'?a:X;z=spot==='exit'?b:Z;h=Math.atan2(edges[1].b,edges[1].a);t=spot==='exit'?-.09:-Math.atan2(levels[f]+1.8,8)
+ }else if(spot==='park'){x=5.31;z=-15.67;t=-Math.atan2(levels[f]+1.8,6)}
+ else if(spot==='garden'){x=-20.54;z=-15.67;h=-.17;t=-Math.atan2(levels[f]+1.8,9)}
+ else if(['stairs','central','west'].includes(spot)){
+  const c=cores[spot==='stairs'?0:spot==='central'?1:f<0?3:2]
+  x=c.mid+(f===6?.58:-.58);z=c.toe+.56;t=f===6?-.6:.24
+ }else if(spot==='lift'){x=17.57;z=-8.66;h=-Math.PI/2}
+ else if(spot==='production'){x=6.53;z=-7;h=-1.57}
+ else if(spot==='wc'){x=-21.92;z=13.9;h=-1.57}
+ else if(spot==='ramp'){x=11;z=-1.18;h=1.57;t=.05}
+ else {const p=street(10.18,0,-2.15);x=p[0];z=p[2];h=Math.atan2(14-x,z+11)}
+ Object.assign(walker,{x,z,height:datum(f)+1.68,heading:h,tilt:t,step:0})
+}
+const windowSpans=Array.from({length:7},()=>[])
+// Horizontal scan strips cut the stairwells out of the slabs.
+function panels(poly,holes,h,c,emit=scenery){
+ const zs=[...new Set([...poly.map(p=>p[1]),...holes.flatMap(b=>[b.z,b.toe])])].sort((a,b)=>a-b)
+ for(let i=1;i<zs.length;i++){
+  const z=zs[i-1],Z=zs[i],m=(z+Z)/2,spans=[]
+  poly.forEach(([x,b],j)=>{
+   const [X,d]=poly[(j+1)%poly.length]
+   if((b>m)!=(d>m))spans.push(v=>x+(X-x)*(v-b)/(d-b))
+  })
+  for(const q of holes)if(m>q.z&&m<q.toe)spans.push(()=>q.x,()=>q.X)
+  spans.sort((a,b)=>a(m)-b(m))
+  for(let j=0;j<spans.length;j+=2){
+   const a=spans[j],b=spans[j+1]
+   emit(c,[a(z),h,z],[b(z),h,z],[b(Z),h,Z],[a(Z),h,Z])
+  }
+ }
+}
+const floorStarts=[]
+function construct(){
+ const wall='#e1ded5',rim='#293439',base='#afa99d'
+ function slab(x,X,z,Z,y,c){scenery(c,[x,y,z],[X,y,z],[X,y,Z],[x,y,Z])}
+ function cube(x,X,z,Z,y,Y,c,shade='#b4b2aa'){
+  slab(x,X,z,Z,Y,c);slab(x,X,z,Z,y,'#a9a69d')
+  for(let a of [x,X])scenery(shade,[a,y,z],[a,y,Z],[a,Y,Z],[a,Y,z])
+  for(let b of [z,Z])scenery(c,[x,y,b],[X,y,b],[X,Y,b],[x,Y,b])
+ }
+ for(let f=-1;f<=7;f++){
+  floorStarts.push(faces.length+surroundings.length)
+  const y=datum(f),H=f===-1?3:5,plan=floors[f]
+  const holes=f<0||f===7?[]:cores.slice(0,f===0?2:3)
+  for(let h of [y,y-.3]){
+   const c=h===y?(f<0?'#a0a3a1':'#c7c3b9'):'#eeeae1'
+   if(f===0){
+    panels([...F.slice(0,2),[25.02,-4.15],[12.53,-4.15],[12.53,2.052],...F.slice(4)],holes,h,c)
+    if(h<0)panels(basement.slice(0,4).concat([[17.68,-16.35],[-28.173,-16.35],[-28.173,16.35],[-35.66,16.35],[-35.66,-16.55],[-41.98,-16.55]]),[],h,c)
+   }else panels(f<0?basement:F,holes,h,c)
+  }
+  if(f===7)break
+  for(let b of plan.walls){
+   const {x,X,z,Z,k}=b
+   if(k==='door'){
+    cube(x,X,z,Z,y+2.16,y+H,wall)
+    for(let v of [z,Z-.045])cube(x-.018,X+.018,v,v+.045,y,y+2.16,rim,rim)
+    cube(x-.018,X+.018,z,Z,y+2.1,y+2.16,rim,rim)
+    slab(x-.05,X+.05,z,Z,y+.012,'#958770')
+   }else if(k==='lift'){
+    cube(x,X,z,Z,y,y+H,'#bbbdb6','#b9bcb8')
+    cube(X,X+.04,-9.32,-8.02,y,y+2.32,rim,rim)
+    for(let v of [-9.26,-8.66])cube(X+.04,X+.06,v,v+.587,y+.02,y+2.25,'#868d8c','#788785')
+    cube(X+.06,X+.075,-8.91,-8.41,y+2.39,y+2.58,rim,rim)
+    cube(X+.076,X+.09,-8.8,-8.52,y+2.46,y+2.5,'#cca455','#d4ae6b')
+   }else{
+    cube(x,X,z,Z,y,y+H,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
+    cube(x-.008,X+.008,z-.008,Z+.008,y,y+.115,'#a39784','#938d80')
+   }
+  }
+  for(const [x,z] of plan.fixtures){
+   cube(x-.17,x+.17,z-.18,z+.18,y,y+.43,'#f9f9f4','#dbdfdf')
+   slab(x-.11,x+.11,z-.117,z+.117,y+.435,'#b1c3c4')
+  }
+  for(let x of [-23.47,-17.47,-11.47,-5.47,.53,6.53,17.53]){
+   cube(x-.13,x+.13,-11.26,x< -12.57?16.15:1.47,y+H-.4,y+H,'#dedbd2')
+  }
+  for(let z=-10.15;z<2;z+=3)slab(-27.96,12.4,z,z+.017,y+.006,'#aba89e')
+  if(f<0){
+   basement.forEach(([x,z],i)=>{
+    let [X,Z]=basement[(i+1)%basement.length]
+    scenery(i%2?'#aeb4b2':'#c4c4bc',[x,y,z],[X,y,Z],[X,-.3,Z],[x,-.3,z])
+    scenery('#52716b',[x,y+1,z],[X,y+1,Z],[X,y+1.16,Z],[x,y+1.16,z])
+   })
+   // Indicative descending surface, no vehicle routing.
+   scenery('#838685',[12.53,y+.015,-4.15],[24.94,-.24,-4.15],[28.08,-.24,1.10],[12.53,y+.015,1.83])
+   for(const z of [-4.15,1.83])scenery('#98978e',[12.53,y,z],[25,y,z],[25,-.24,z])
+  }
+  if(f>=0)for(let i=0;i<7;i++){
+   const {L,P}=edges[i]
+   const depth=i===1?-.55:-.18
+   function rect(l,r,b,t,c,d=depth){scenery(c,P(l,y+b,d),P(r,y+b,d),P(r,y+t,d),P(l,y+t,d))}
+   let end=0
+   function opening(l,r,b,t,door=false){
+    if(!door)windowSpans[f].push([i,l,r])
+    rect(end,l,0,5.00,wall)
+    rect(end,l,0,.14,base,depth-.014)
+    if(b>0)rect(l,r,0,b,wall)
+    rect(l,r,t,5.00,wall)
+    for(let a of [l,r])scenery('#aba799',P(a,y+b,depth),P(a,y+t,depth),P(a,y+t,.06),P(a,y+b,.06))
+    for(let a of [b,t])scenery(a===b?'#f4f2ec':base,P(l,y+a,depth),P(r,y+a,depth),P(r,y+a,.052),P(l,y+a,.052))
+    for(let a of [l,r-.07])rect(a,a+.07,b,t,rim)
+    rect(l,r,t-.09,t,rim)
+    if(!door){
+     rect(l,r,b,b+.07,rim)
+     let m=l+(r-l)*(i===1?.616:.5)
+     rect(m-.049,m+.049,b,t,rim);rect(m-.046,m+.046,b,t,rim,.057)
+     if(i===1)rect(m,r,b+(t-b)*.34,b+(t-b)*.34+.09,rim)
+    }else{
+     if(i===0){end=r;return}
+     rect(l,r,2.6,2.73,rim)
+     for(let a of [l+.52,r-.62])rect(a,a+.1,0,t,rim)
+    }
+    end=r
+   }
+   if(i===0)for(let m of [1.48,4.7,7.92,11.14,14.36,17.575,21.525,24.45,27.37,30.29,33.21,36.13,39.05,41.935,44.77]){if(!f&&m===17.575)opening(m-.69,m+.69,0,2.4,true);else opening(m-.665,m+.665,.89,3.8)}
+   if(i===6)for(let m of [7.9,15.45,18.05,20.65,23.25,25.85,28.45,30.97])opening(m-.665,m+.665,.89,3.8)
+   if(i===1){
+    if(!f){opening(1.995,5.397,.08,3.75);opening(8.398,11.962,0,3.75,true)}
+    else for(let m of [3.8,8.13,12.46,16.79])opening(m-1.04,m+1.04,f===6?1.13:.02,f===6?4:3.66)
+   }
+   rect(end,L,0,5.00,wall);rect(end,L,0,.14,base,depth-.014)
+  }
+  if(f===6)continue
+  for(let id of plan.active){
+   const {x,X,mid,z,land,toe}=cores[id],half=(datum(f+1)-y)/2,N=f<0?10:16
+   cube(x,X,z,land,y+half-.16,y+half,'#bdb5a8')
+   for(let j=0;j<2;j++){
+    const a=j?mid:x,b=j?X:mid,Z=t=>j?land+(toe-land)*t:toe+(land-toe)*t,Y=t=>y+half*(j+t)
+    for(let k=0;k<N;k++){
+     let lo=k/N,hi=(k+1)/N,z=Z(lo),w=Z(hi)
+     slab(a,b,z,w,Y(hi),'#d5d1c5')
+     scenery('#89877e',[a,Y(lo),z],[b,Y(lo),z],[b,Y(hi),z],[a,Y(hi),z])
+     slab(a,b,z,z+(w-z)*.13,Y(hi)+.005,'#77746a')
+     if(k%3===0)cube(mid-.03,mid+.03,z-.023,z+.023,Y(lo),Y(lo)+.94,rim,rim)
+    }
+    const rail=j?mid+.045:mid-.045
+    scenery(rim,[rail,Y(0)+.89,Z(0)],[rail,Y(0)+.97,Z(0)],[rail,Y(1)+.97,Z(1)],[rail,Y(1)+.89,Z(1)])
+    scenery('#aaa79e',[a,Y(0)-.14,Z(0)],[b,Y(0)-.14,Z(0)],[b,Y(1)-.14,Z(1)],[a,Y(1)-.14,Z(1)])
+   }
+  }
+ }
+}
+construct()
+// Cut the door opening only for the pedestrian renderer. Keep the original atlas indices.
+const sideDoor=17.575+F[0][0]
+function clipDoor(item){
+ const [g,color,p,m]=item
+ if(g!=='wall0'||p.every(q=>q[1]>=2.4)||p.every(q=>q[0]<=sideDoor-.69)||p.every(q=>q[0]>=sideDoor+.69))return item
+ let poly=p
+ for(let [axis,edge,sign] of [[0,sideDoor-.69,1],[0,sideDoor+.69,-1],[1,2.4,-1]]){
+  if(!poly.length)break
+  const rest=[],keep=[]
+  let prev=poly.at(-1)
+  for(let next of poly){
+   const a=(prev[axis]-edge)*sign,b=(next[axis]-edge)*sign
+   if((a>=0)!=(b>=0)){
+    const pos=prev.map((v,i)=>v+(next[i]-v)*a/(a-b))
+    keep.push(pos);rest.push(pos)
+   }
+   ;(b>=0?keep:rest).push(next)
+   prev=next
+  }
+  if(rest.length>2)surroundings.push(['sideTrim',color,rest,6])
+  poly=keep
+ }
+ return ['doorLeaves',color,p,m]
+}
+const wallGroups=/^(sideTrim|wall|portals|street|canopy|roof)/
+function walkHidden(g,inside){return g==='doorLeaves'||(inside&&wallGroups.test(g))}
+const walkFaces=faces.map(v=>v[1]==='#d1ccbe'&&v[0]==='landscape'?[v[0],v[1],v[2].map(([x,y,z])=>[x,-3.7,z]),v[3]]:clipDoor(v)).concat(surroundings)
+let walkPrimitives
+function walkRaster(w,h,{rows:[R,U,D],f,near}){
+ const pix=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h)
+ if(!walkPrimitives)walkPrimitives=walkFaces.map(([,color,p,m],i)=>{
+  const [x,y,W,H]=maps[i]||[0,0,0,0]
+  return {v:p.map(([a,b,c],j)=>[a,b,c,x+.5+((j===1||j===2&&p.length===4)?W-1:0),y+.5+(j>1?H-1:0)]),m,rgb:parseInt(color.slice(1),16),has:W>0}
+ })
+ const within=indoor(),level=storey(),index=level+1
+ const office=within&&level>0&&typeof furnished!=='undefined'&&furnished?officeCPU(level):[]
+ const lower=floorStarts[Math.max(0,index-(stairs(walker.x,walker.z)?1:0))],upper=floorStarts[index+2]??walkPrimitives.length
+ for(let n=0;n<walkPrimitives.length+office.length;n++){
+  if(n<walkPrimitives.length&&(walkHidden(walkFaces[n][0],within)||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
+  const {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
+  if(m===5&&!daylight)continue
+  const poly=[]
+  let prev=v[v.length-1],last=prev[0]*D[0]+prev[1]*D[1]+prev[2]*D[2]+D[3]
+  for(let i=0;i<v.length;i++){
+   const p=v[i],z=p[0]*D[0]+p[1]*D[1]+p[2]*D[2]+D[3]
+   if((z>=near)!=(last>=near)){
+    const frac=(near-last)/(z-last)
+    poly.push(prev.map((u,k)=>u+(p[k]-u)*frac))
+   }
+   if(z>=near)poly.push(p)
+   prev=p;last=z
+  }
+  if(poly.length<3)continue
+  const a=poly.map(([x,y,z,u,v])=>{
+   const q=1/(x*D[0]+y*D[1]+z*D[2]+D[3])
+   return [w*.5+f*q*(x*R[0]+z*R[2]+R[3]),h*.5-f*q*(x*U[0]+y*U[1]+z*U[2]+U[3]),q,u*q,v*q]
+  })
+  const glass=m>0&&m<4&&!daylight
+  const color=glass?[0,0x515e69,0x404447,0xa7b9bd][m]:rgb
+  for(let i=2;i<a.length;i++){
+   let [x,y,z,u,v]=a[0],[X,Y,Z,S,T]=a[i-1],[J,K,L,A,B]=a[i]
+   let l=Math.max(0,Math.ceil(Math.min(x,X,J))),r=Math.min(w-1,Math.floor(Math.max(x,X,J))),t=Math.max(0,Math.ceil(Math.min(y,Y,K))),b=Math.min(h-1,Math.floor(Math.max(y,Y,K)))
+   if(l>r||t>b)continue
+   X-=x;Y-=y;Z-=z;S-=u;T-=v;J-=x;K-=y;L-=z;A-=u;B-=v
+   let det=X*K-Y*J
+   if(Math.abs(det)<1e-9)continue
+   for(let j=t;j<=b;j++)for(let k=l;k<=r;k++){
+    const g=((k-x)*K-(j-y)*J)/det,e=(X*(j-y)-Y*(k-x))/det
+    if(g<-.000001||e<-.000001||e+g>1.000001)continue
+    const d=z+g*Z+e*L
+    let idx=j*w+k
+    if(d<depth[idx])continue
+    depth[idx]=d;idx*=4
+    if(has&&baked&&!glass&&rgb!==0xf7f7f5&&rgb!==0xfefefe){
+     const p=4*(2048*Math.floor((v+g*T+e*B)/d)+Math.floor((u+g*S+e*A)/d))
+     pix[idx]=baked[p];pix[idx+1]=baked[p+1];pix[idx+2]=baked[p+2]
+    }else{pix[idx]=color>>16;pix[idx+1]=(color>>8)&255;pix[idx+2]=color&255}
+    pix[idx+3]=255
+   }
+  }
+ }
+ return pix
+}

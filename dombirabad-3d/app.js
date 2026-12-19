@@ -8,11 +8,11 @@ function show(html){
 }
 function card(i,back=false){
  const item=cards[i]
- show('<img class="photo" alt="" src="'+item.image+'"><article><small>ИСХОДНЫЙ ПРОЕКТ · 0'+(i+1)+'</small><h2>'+item.name+'</h2><p>'+item.text+'</p>'+(back?'<button id="back">← Все объекты</button>':'')+'</article>')
+ show('<img class="photo" alt="" src="'+item.image+'"><article><small>ГРАФИТ · 0'+(i+1)+'</small><h2>'+item.name+'</h2><p>'+item.text+'</p>'+(back?'<button id="back">← Все детали</button>':'')+'</article>')
  if(back)$('back').onclick=all
 }
 function all(){
- show('<article><h2>Объекты</h2>'+cards.map(v=>'<button class="row"><img alt="" src="'+v.image+'">'+v.name+icon('M9 6l6 6-6 6')+'</button>').join('')+'</article>')
+ show('<article><h2>Детали</h2>'+cards.map(v=>'<button class="row"><img alt="" src="'+v.image+'">'+v.name+icon('M9 6l6 6-6 6')+'</button>').join('')+'</article>')
  document.querySelectorAll('.row').forEach((e,i)=>e.onclick=()=>card(i,true))
 }
 $('list').onclick=all
@@ -24,23 +24,11 @@ cards.forEach((v,i)=>{
  b.innerHTML=icon('M5 12h14M12 5v14')
  b.onclick=()=>card(i);pins.append(b)
 })
-const daylightPhoto=new Image()
-daylightPhoto.src='daylight.webp'
-function chooseGlass(next){
- daylight=next
- $('dayOption').setAttribute('aria-pressed',String(daylight))
- $('graphite').setAttribute('aria-pressed',String(!daylight))
- if(!render.hidden)mode(true)
- else draw()
-}
-$('dayOption').onclick=()=>chooseGlass(true)
-$('graphite').onclick=()=>chooseGlass(false)
 function mode(flat,original=false){
- $('finishes').hidden=original
  if(!flat&&!model.disabled)draw()
  if(flat){
-  render.src=original?'overview.jpg':daylight?daylightPhoto.src:'sunset.webp'
-  render.alt=original?'Исходный проект':'Домбирабад · расчётный вид с улицы'
+  render.src=original?'overview.jpg':'sunset.webp'
+  render.alt=original?'Общий вид':'Домбирабад · расчётный вид с улицы'
  }
  $('sunset').classList.toggle('on',flat&&!original)
  if(flat)stopSpin()
@@ -68,22 +56,35 @@ try{
 
  const pointers=new Map()
  $('spin').onclick=()=>{
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
   if(spinning){stopSpin();refresh();return}
   if(focusView||pitch>1.25)go('streetView')
   spinning=true;last=0;$('spin').setAttribute('aria-pressed','true');spinId=requestAnimationFrame(orbit)
  }
+ let tween=0
  function go(id){
+  cancelAnimationFrame(tween)
+  const old=[yaw,pitch,zoom,offsetX,offsetY],was=focusView
   stopSpin()
   ;[yaw,pitch]=presets[id];zoom=1;offsetX=offsetY=0;matchRender=false
-  focusView=['doorView','windowView','balcView'].includes(id)?id:''
-  refresh()
+  focusView=['doorView','windowView','sideView'].includes(id)?id:''
+  if(was||focusView||matchMedia('(prefers-reduced-motion: reduce)').matches){refresh();return}
+  const target=yaw,to=pitch,delta=Math.atan2(Math.sin(target-old[0]),Math.cos(target-old[0])),t0=performance.now()
+  function run(t){
+   if(walking||solarActive||spinning||pointers.size||!render.hidden)return
+   const u=Math.max(0,1-(t-t0)/690)**3
+   yaw=u?old[0]+delta*(1-u):target;pitch=to+(old[1]-to)*u;zoom=1+(old[2]-1)*u;offsetX=old[3]*u;offsetY=old[4]*u;draw()
+   if(u)tween=requestAnimationFrame(run)
+  }
+  run(t0)
  }
  for(const id in presets)$(id).onclick=()=>go(id)
+ if(location.hash==='#site')go('topView')
  reset.onclick=()=>go('streetView')
  $('ratio').onclick=()=>{matchRender=!matchRender;zoom=1;offsetX=offsetY=0;refresh()}
  view.oncontextmenu=e=>e.preventDefault()
  view.ondblclick=()=>go('streetView')
- function magnify(f){zoom=Math.max(.5,Math.min(6,zoom*f));refresh()}
+ function magnify(f){cancelAnimationFrame(tween);zoom=Math.max(.5,Math.min(6,zoom*f));refresh()}
  function pan(dx,dy){
   const cap=Math.max(.42,zoom*.52)
   offsetX=Math.max(-cap,Math.min(cap,offsetX+dx/innerWidth))
@@ -104,8 +105,8 @@ try{
  view.onwheel=e=>{e.preventDefault();magnify(e.deltaY>0?.91:1.1)}
  plus.onclick=()=>magnify(1.17);minus.onclick=()=>magnify(1/1.17)
  window.onkeydown=e=>{
-  if(modal.open||!render.hidden)return
-  if(e.key==='Escape')go('streetView')
+  if(!$("layers").hidden||walking||modal.open||!render.hidden||e.target.tagName==="INPUT")return
+  if(solarActive&&e.key==="Escape")return $("leaveSun").click();if(e.key==='Escape')go('streetView')
   else if(e.key==='ArrowLeft')yaw+=.14
   else if(e.key==='ArrowRight')yaw-=.14
   else if(e.key==='ArrowDown')pitch=Math.max(.04,pitch-.1)

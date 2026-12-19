@@ -1,9 +1,9 @@
 // Depth-tested orthographic rendering. Fall back to the same triangles on CPU.
 function renderer(canvas){
- const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true})
- const images=['atlas.webp','lightmap-day.webp'].map(src=>{
+ const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false})
+ const images=['atlas.webp'].map(src=>{
   const img=new Image()
-  img.onload=()=>draw()
+  img.onload=()=>{document.getElementById('loading').hidden=true;draw()};img.onerror=()=>document.getElementById('loading').hidden=true
   img.src=src
   return img
  })
@@ -24,8 +24,8 @@ function renderer(canvas){
    gl.uniform1f(gl.getUniformLocation(program,'ready'),loaded?1:0)
   }
  }
- if(!gl)return (w,h,project)=>{selectAtlas();canvas.getContext('2d').putImageData(new ImageData(raster(w,h,project),w,h),0,0)}
- const program=gl.createProgram()
+ if(!gl)return (w,h,project)=>{selectAtlas();canvas.getContext('2d').putImageData(new ImageData(walking?walkRaster(w,h,project):raster(w,h,project),w,h),0,0)}
+ renderer.hardware=true;const program=gl.createProgram()
  function shader(type,src){
   const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh)
   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
@@ -34,8 +34,16 @@ function renderer(canvas){
  shader(gl.VERTEX_SHADER,`
  attribute vec3 pos,rgb,uvw;
  uniform mat4 camera;
+ uniform float officeMode;
+ attribute vec3 origin,dims,tint;
+ attribute vec4 corner;
  varying vec3 world,coord,base;
- void main(){world=pos;coord=uvw;base=rgb;gl_Position=camera*vec4(pos,1.);}
+ void main(){world=pos;coord=uvw;base=rgb;if(officeMode>0.){
+ world=origin+corner.xyz*dims;world.y+=officeMode;
+ coord=vec3(0.,0.,tint.b>tint.r+.08?9.:8.);base=tint*corner.w;
+ }
+ if(officeMode<0.)world=pos*origin.z+vec3(origin.x,0.,origin.y);
+ gl_Position=camera*vec4(world,1.);}
  `)
  shader(gl.FRAGMENT_SHADER,`
  precision highp float;
@@ -53,7 +61,8 @@ function renderer(canvas){
  }
  void main(){
   float m=coord.z;
-  if(m>4.5){if(dayMode<.5)discard;m=0.;}
+  if(m>8.5&&fract(world.y*1.7)>.06&&fract((world.x+world.z)*.9)>.04)discard;
+  if(m>4.5&&m<5.5){if(dayMode<.5)discard;m=0.;}
   vec3 c=base;
   if(m<3.5&&ready>.5)c=texture2D(lightmap,coord.xy).rgb;
   vec2 q=vec2(world.x+world.z*.78,world.y);
@@ -76,7 +85,7 @@ function renderer(canvas){
    else if(m<2.5)c=c*.69+tint*.30;
    else c=c*.75+vec3(.13,.18,.19)+.04*cloud;
    c+=.02*sin(2.1*q.x+angle*3.);
-  }else if(m>3.5){
+  }else if(m>3.5&&m<4.5){
    c*=.75+.32*noise(q*5.)+.17*hash(floor(q*32.));
   }else{
    vec2 st=world.y<-.21?world.xz:q;
@@ -85,6 +94,7 @@ function renderer(canvas){
    if(world.y<-.21&&base.g>base.r)c*=.85+.25*noise(st*4.);
    if(world.y<.25&&world.y>-.21)c*=.87+.13*smoothstep(-.21,.25,world.y);
   }
+  if(m<.5&&world.y>0.&&base.r>.94&&base.b>.92)c=mix(c,vec3(dot(c,vec3(.33,.5,.17))*1.07),.94);
   gl_FragColor=vec4(c,1.);
  }`)
  gl.linkProgram(program);gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
@@ -94,8 +104,18 @@ function renderer(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]))
  const data=[]
- let idx=-1
- for(let [,color,p,kind] of faces){
+ let idx=-1,normalCount=0
+ const batches=[[],[]], offsets=[]
+ const ext=gl.getExtension('ANGLE_instanced_arrays')
+ for(let [g,color,p,kind] of walkFaces){
+  offsets.push(data.length/9)
+  if(ext&&idx+1>=trees[1][0]&&idx+1<treeEnd){idx++;continue}
+  for(let j=0;j<2;j++)if(!walkHidden(g,j)&&idx+1<floorStarts[0]&&!(ext&&idx+1>=trees[0][0]&&idx+1<treeEnd)){
+   const start=data.length/9,size=(p.length-2)*3,last=batches[j].at(-1)
+   if(last&&last[0]+last[1]===start)last[1]+=size
+   else batches[j].push([start,size])
+  }
+  if(kind===6&&!normalCount)normalCount=data.length/9
   const [x,y,w,h]=maps[++idx]||[0,0,0,0]
   let rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
   for(let j=2;j<p.length;j++)for(let t of [0,j-1,j]){
@@ -107,19 +127,75 @@ function renderer(canvas){
  for(let [name,offset] of [['pos',0],['rgb',12],['uvw',24]]){
   const l=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,36,offset)
  }
+ const loc=n=>gl.getAttribLocation(program,n)
+ const officeMode=gl.getUniformLocation(program,'officeMode')
+ const blocks=gl.createBuffer(),unit=gl.createBuffer()
+ const cube=[]
+ for(let i=0;i<3;i++)for(let v of [0,1])for(let k of [0,1,3,0,3,2]){
+  const p=[0,0,0];p[i]=v;p[(i+1)%3]=k&1;p[(i+2)%3]=k>>1;cube.push(...p,[.8,v?1:.62,.88][i])
+ }
+ gl.bindBuffer(gl.ARRAY_BUFFER,unit);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cube),gl.STATIC_DRAW)
+ const records=items.map(b=>[b.x,b.y,b.z,b.X-b.x,b.h,b.Z-b.z,...[16,8,0].map(i=>(b.color>>i&255)/255)])
+ function officeDraw(){
+  const f=storey()
+  if(!furnished||f<1)return
+  const data=records.filter(([x,y,z,w,h,d])=>Math.hypot(x-walker.x,z-walker.z)<25||Math.max(w,d)>.7)
+  gl.uniform1f(officeMode,datum(f))
+  gl.bindBuffer(gl.ARRAY_BUFFER,unit)
+  const l=loc('corner');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,4,gl.FLOAT,false,16,0)
+  const args=['origin','dims','tint'].map(loc)
+  if(ext){
+   gl.bindBuffer(gl.ARRAY_BUFFER,blocks);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data.flat()),gl.DYNAMIC_DRAW)
+   args.forEach((a,i)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,12*i);ext.vertexAttribDivisorANGLE(a,1)})
+   ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,36,data.length)
+   for(let a of args){ext.vertexAttribDivisorANGLE(a,0);gl.disableVertexAttribArray(a)}
+  }else for(let b of data){args.forEach((a,i)=>gl.vertexAttrib3fv(a,b.slice(3*i,3*i+3)));gl.drawArrays(gl.TRIANGLES,0,36)}
+  gl.disableVertexAttribArray(l);gl.uniform1f(officeMode,0)
+ }
+ offsets.push(data.length/9)
+ const grove=gl.createBuffer(),firstTree=offsets[trees[0][0]],endTree=offsets[treeEnd]
+ gl.bindBuffer(gl.ARRAY_BUFFER,grove)
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(trees.flatMap(([,x,z,h])=>{
+  const r=h/trees[0][3];return [x-trees[0][1]*r,z-trees[0][2]*r,r]
+ })),gl.STATIC_DRAW)
+ function groveDraw(){
+  if(!ext)return
+  const a=loc('origin')
+  gl.uniform1f(officeMode,-1)
+  gl.bindBuffer(gl.ARRAY_BUFFER,grove);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,12,0)
+  ext.vertexAttribDivisorANGLE(a,1)
+  ext.drawArraysInstancedANGLE(gl.TRIANGLES,firstTree,endTree-firstTree,trees.length)
+  ext.vertexAttribDivisorANGLE(a,0);gl.disableVertexAttribArray(a);gl.uniform1f(officeMode,0)
+ }
  const matrix=gl.getUniformLocation(program,'camera')
  return (w,h,project)=>{
   selectAtlas()
-  gl.uniform1f(gl.getUniformLocation(program,'angle'),yaw)
-  gl.uniform1f(gl.getUniformLocation(program,'elevation'),pitch)
+  gl.uniform1f(gl.getUniformLocation(program,'angle'),walking?-walker.heading:yaw)
+  gl.uniform1f(gl.getUniformLocation(program,'elevation'),walking?walker.tilt:pitch)
   gl.uniform1f(gl.getUniformLocation(program,'dayMode'),daylight?1:0)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
+   const begin=offsets[floorStarts[Math.max(0,i-(stairs(walker.x,walker.z)?1:0))]]
+   const end=offsets[floorStarts[i+2]]??offsets.at(-1)
+   gl.drawArrays(gl.TRIANGLES,begin,end-begin)
+   if(indoor())officeDraw()
+   if(!indoor()||f>=0)groveDraw()
+   return}
   const o=project([0,0,0]),m=[]
   for(const p of [[1,0,0],[0,1,0],[0,0,1]]){
    const a=project(p);m.push(2*(a[0]-o[0])/w,-2*(a[1]-o[1])/h,-(a[2]-o[2])/100,0)
   }
   m.push(2*o[0]/w-1,1-2*o[1]/h,-o[2]/100,1)
-  gl.uniformMatrix4fv(matrix,false,m);gl.drawArrays(gl.TRIANGLES,0,data.length/9)
+  if(!focusView&&pitch<1.55){
+   const k=Math.min(1,(1.55-pitch)*3)*.0065
+   for(let i=0;i<16;i+=4){
+    const delta=k*100*m[i+2]
+    m[i+3]+=delta;m[i]+=(w/h>1&&innerWidth>1000?.16:-.13)*delta;m[i+1]+=.02*delta
+   }
+  }
+  gl.uniformMatrix4fv(matrix,false,m)
+  if(!ext)gl.drawArrays(gl.TRIANGLES,0,normalCount)
+  else{gl.drawArrays(gl.TRIANGLES,0,firstTree);gl.drawArrays(gl.TRIANGLES,endTree,normalCount-endTree);groveDraw()}
  }
 }
 let paint

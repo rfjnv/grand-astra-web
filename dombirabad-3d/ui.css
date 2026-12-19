@@ -1,0 +1,65 @@
+#walkBtn,#openLayers,nav,#ratio,footer{display:none!important}
+#dock{position:absolute;z-index:14;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:99vw;box-shadow:0 6px 26px #152d2724}
+#dock button{padding:0 16px;min-height:44px}
+#dock button[aria-current=true]{background:#204d40;color:white}
+#info{position:absolute;bottom:12px;left:var(--pad);background:white}
+:is(.walking,.solar,.layering) #info,.locked header,.locked #dock,.locked #walkUI>:not(#lookPad){opacity:.4;pointer-events:none}
+:is(.walking,.solar,.layering) #info{display:none}
+#layers{padding-bottom:82px}
+#clockPanel{bottom:80px}
+#places{bottom:90px}
+#walkHint{bottom:150px}
+#walkTouch{display:none}
+#mini{position:absolute;right:20px;bottom:86px;width:240px}
+#mapBox{position:relative;overflow:hidden;border-radius:20px;background:#fffffff0;box-shadow:0 4px 24px #14282121}
+#mini #mapPad{display:block;width:100%;height:auto;position:static;pointer-events:auto;cursor:crosshair;background:transparent;border:none}
+#mapText{position:absolute;bottom:0;left:0;width:100%;background:#164338;color:white;text-align:center;font-size:13px;line-height:24px;pointer-events:none}
+#mapActions{margin-top:5px;justify-content:space-around;padding:2px}
+#mapActions button{width:44px;height:44px;padding:0;font-size:20px;justify-content:center}
+#mapActions button[aria-pressed=true]{background:#18483c;color:white}
+#opts{padding:24px}
+#opts label{display:block;margin:16px 0}
+#opts input{accent-color:#164338}
+#opts button{color:white;background:#204d40;padding:0 20px}
+.locked #lookPad:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 1px #0009}
+body:not(.touch) #stickPad{display:none;box-shadow:none}
+@media(pointer:coarse){body:not(.touch) #stickPad{display:grid;box-shadow:0 0 0 5px #fff3}}
+#stickPad{bottom:100px}
+#floorDialog{width:96vw;max-width:none;max-height:96dvh}
+#floorDialog #planCanvas{width:min(100%,110vh)}
+#content a{color:#194b3b;display:block;margin:14px 0}
+#content .row{min-height:46px}
+#dataPanel{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}
+#dataPanel b{display:block;font:25px Georgia}
+#layerLabel{font-variant-numeric:tabular-nums}
+@media(min-width:1001px){
+ #places,#layerLevels{position:absolute;top:50%;bottom:auto;left:var(--pad);transform:translateY(-50%);flex-direction:column;border-radius:24px;gap:2px}
+ #layerLevels button{height:44px}
+ #layerCanvas{width:85%}
+ #places button{justify-content:center}
+}
+@media(max-width:1000px){
+ #mini{width:140px;bottom:138px;right:12px}
+ #mapText{font-size:11px;line-height:20px}
+ #stickPad{bottom:152px}
+ #walkHint{bottom:350px;max-width:97vw;white-space:normal}
+ #dock button{padding:0 10px;font-size:13px;min-width:44px;justify-content:center}
+ #places{bottom:76px;max-width:98vw}
+ #places button{font-size:12px;padding:0 8px;min-height:44px}
+ #places [data-place=side],#outdoors{display:none}
+ #info{top:calc(4% + 54px);right:12px;left:auto;bottom:auto;font-size:12px;padding:0 12px}
+ #views{bottom:84px}
+ #layers #layerLevels button{min-height:44px;width:min(44px,11.8vw)}
+ #layers #layerLevels{padding:2px}
+ #layerBase button,#layerTools button,#roomBar button,#roomBar select,#list,#info,#views button{min-height:44px;min-width:44px}
+}
+@media(max-width:530px){#dock button{padding:0 2vw;font-size:12px}#info{top:auto;bottom:185px}#views{gap:2px}#places button{padding:0 6px}#mini{bottom:140px}#layerTitle{padding:0}}
+@media(max-height:540px){#mini{bottom:auto;top:60px;width:126px}#places{bottom:70px}#stickPad{bottom:64px}#info,#walkHint{display:none}#layers #layerBase{bottom:75px}#layers #layerLevels{bottom:75px}#clockPanel{bottom:70px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#roomBar #officeWalk,#officeLayer{border-radius:30px;color:#19392f;background:white;padding:0 16px;min-height:44px;font-size:13px}
+#roomBar #officeWalk[aria-pressed=true],#officeLayer[aria-pressed=true]{background:#204d40;color:white}
+@media(max-width:540px){#layerTitle strong{font-size:17px}#endLayers{font-size:12px;padding:0 9px}}
+.inside #places #outdoors{display:flex}
+@media(max-width:530px){#info{bottom:186px;padding:0 11px}#views button{min-width:86px}#layerTitle strong{font-size:16px}#layerControls{gap:3px}}
+#loading{position:absolute;inset:40% 35%;background:#63786f26;clip-path:polygon(0 20%,60% 0,100% 15%,100% 90%,60% 100%,0 90%);pointer-events:none}
+@media(max-width:530px){#info{bottom:182px}#views{bottom:80px}}

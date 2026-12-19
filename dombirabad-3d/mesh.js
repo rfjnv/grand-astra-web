@@ -8,10 +8,10 @@ const edges=F.map(([x,z],i)=>{
  const [X,Z]=F[(i+1)%F.length],L=Math.hypot(X-x,Z-z),a=(X-x)/L,b=(Z-z)/L
  return {L,a,b,P:(u,y,n=0)=>[x+a*u+b*n,y,z+b*u-a*n]}
 })
-const stone='#f5ddc7',pale='#ffeede',dark='#343435',metal='#45433f'
+const stone='#f7f7f5',pale='#fefefe',dark='#343435',metal='#45433f'
 function facade(i){
  const {P,L}=edges[i],front=i===1,side=i===0
- const wall=front?stone:side?'#ffe9d5':i===4?'#eed8c4':i===2?'#f6e0cd':i===5?'#ffe8d5':'#f9e5d1'
+ const wall=stone
  function rect(l,r,b,t,n,col){face(col,P(l,b,n),P(r,b,n),P(r,t,n),P(l,t,n))}
  function block(l,r,b,t,d,n,col,shade='#a9a399',cap='#f5f1e8'){
   rect(l,r,b,t,n,col)
@@ -86,6 +86,7 @@ function facade(i){
    // Two reveals with separate inner stops.
    for(let [a,b] of [[l,l+.105],[r-.105,r]])block(a,b,floor,lintel,back,-.14,'#c69e7c','#171412')
    block(l,r,3.92,4.03,back,-.14,soffit,'#171412')
+   if(centre)group='doorLeaves'
    rect(l,r,floor,lintel,back,'#151617')
    const A=l+.14,B=r-.14
    if(gate){
@@ -123,6 +124,7 @@ function facade(i){
      bar(mid-.04,mid+.04,.02,1.32)
      for(let u of [mid-.085,mid+.075])block(u,u+.018,.82,1.22,-.29,-.235,'#afa598')
     }else block(l,r,floor,sill,back,.04,'#958c81')
+    group='portals'
    }
   })
   rect(from,L,floor,5.3,0,'#f7dfc9')
@@ -146,12 +148,12 @@ function facade(i){
   const axes=[3.8,8.13,12.46,16.79]
   for(let j=0;j<4;j++){
    let m=axes[j]
-   rect(m-1.33,m+1.33,5.3,31.8,.03,'#e9cfb9')
+   rect(m-1.33,m+1.33,5.3,31.8,.03,'#f7f7f5')
    for(let h=1;h<6;h++)glass(m-1.04,m+1.04,levels[h]+.02,levels[h]+3.66,.07,j+h)
-   for(let u of [m-1.62,m+1.33])block(u,u+.29,5.3,37.95,.01,.29,'#ffe9d6','#b9ad9c')
-   for(let u of [m-1.33,m+1.22])block(u,u+.11,5.3,31.8,.04,.17,'#d6b491')
+   for(let u of [m-1.62,m+1.33])block(u,u+.29,5.3,37.95,.01,.29,'#fefefe','#b9ad9c')
+   for(let u of [m-1.33,m+1.22])block(u,u+.11,5.3,31.8,.04,.17,'#babcbb')
    rect(m-1.33,m+1.33,32.32,37.57,.05,'#c6bcae')
-   rect(m-1.2,m+1.2,32.49,37.35,.07,'#e8dece')
+   rect(m-1.2,m+1.2,32.49,37.35,.07,'#f7f7f5')
    glass(m-1.04,m+1.04,32.93,35.8,.1,j)
    block(m-1.16,m+1.16,36.12,36.33,.08,.25,'#d3c6b4')
   }
@@ -164,44 +166,36 @@ function facade(i){
   block(0,L,37.85,H,.03,.46,pale)
  }else{
   // Blank courtyard walls follow continuous wall lines on the plans.
-  for(let u=2;u<L;u+=2)rect(u,u+.022,0,H,.005,'#d7bda6')
-  for(let y=.5;y<H;y+=1.325)rect(0,L,y,y+.022,.007,'#d8bfa8')
+  for(let u=2;u<L;u+=2)rect(u,u+.022,0,H,.005,'#c9cbca')
+  for(let y=.5;y<H;y+=1.325)rect(0,L,y,y+.022,.007,'#d1d2d1')
   if(i===3)for(let j=0;j<18;j++)rect(L-(j+1)*.16,L-j*.16,0,37.1,.008,'#'+(0xf9e5d1-(18-j)*0x020202).toString(16));
   rect(0,L,0,.46,.009,'#79766f')
-  const windows=side?[.4,3,6.9,10.9,16.9,20.9,23,26.5,30,33,38.25,41,44]:i===6?[14.7,17.3,19.9,22.5,25.1,27.7,29.3]:[]
-  for(let [j,l] of windows.entries()){
-   const r=l+1.5
-   rect(l,r,.48,37.91,.023,'#f3d9c0')
-   for(let f=0;f<7;f++)glass(l+.03,r-.03,levels[f]+.85,levels[f]+3.74,.045,j+f,false)
-   block(l-.13,l,0,H,.01,.14,wall)
-   block(r,r+.12,0,H,.01,.14,wall)
-  }
   const exits=side?[[16.75,18.4],[20.7,22.35],[41.15,42.72]]:i===6?[[6.8,9]]:[]
+  const axes=side?[1.48,4.7,7.92,11.14,14.36,17.575,21.525,24.45,27.37,30.29,33.21,36.13,39.05,41.935,44.77]:i===6?[7.9,15.45,18.05,20.65,23.25,25.85,28.45,30.97]:[]
+  for(let [j,m] of axes.entries()){
+   const exit=exits.find(([l,r])=>m>l&&m<r)
+   const l=m-.665,r=m+.665
+   const bottom=exit?3.55:.46
+   rect(l,r,bottom,H,.023,'#f7f7f5')
+   for(let f=exit?1:0;f<7;f++){
+    const y=levels[f]+.89,t=y+2.91
+    glass(l,r,y,t,.045,j+f,false)
+    block(m-.031,m+.031,y,t,.055,.092,metal)
+    block(l,r,y-.062,y,.04,.205,'#a49685')
+    block(l,r,t,t+.074,.04,.21,'#827665')
+   }
+   for(let y=bottom+1.325;y<H;y+=1.325){
+    const z=y%5.3
+    if(z<.84||z>3.9)rect(l,r,y,y+.014,.028,'#cebfac')
+   }
+   for(const u of [l-.13,r])block(u,u+.13,bottom,H,.01,.21,'#fefefe','#b5b6b5')
+  }
   for(const [l,r] of exits){
    block(l-.18,r+.18,0,3.5,.16,.22,metal)
    glass(l,r,.02,3.33,.24,0)
    for(let j=0;j<3;j++)block(l-.35,r+.35,-.32,-.1*j,0,1+j*.26,'#b6b0a8')
   }
-  const balconies=side?survey.balconies:i===6?[[6.35,9.15]]:[]
-  group='balconies'+i
-  for(const [l,r] of balconies)for(let f=1;f<=6;f++){
-   let y=levels[f]
-   const step=(r-l)/3
-   rect(l,r,y,y+5.02,.15,'#ebd2bd')
-   for(let j=0;j<3;j++){
-    const a=l+j*step
-    rect(a,a+step,y,y+3.64,.17,'#242426')
-    surface=1;rect(a+.05,a+step-.05,y+.05,y+3.49,.18,['#92989c','#a8abae','#8f969a'][j])
-    surface=0;rect(a+.05,a+step-.05,y+3.32,y+3.49,.19,'#78797a')
-    surface=3;rect(a+.03,a+step-.03,y,y+1.44,1.19,['#bac9cc','#d0dcdd','#c4d2d5'][j])
-   }
-   surface=0;rect(l,r,y-1.03,y-.26,.16,'#e7cbb3')
-   block(l,r,y-.26,y,0,1.2,'#f7e0ca','#91887b')
-   for(let u of [l,r-.05])block(u,u+.05,y,y+1.45,.06,1.2,'#c0c7c6','#a3aead')
-   rect(l,r,y,y+1.44,1.18,'#97a4a8')
-   for(let j=0;j<=3;j++)rect(l+(r-l)*j/3-.022,l+(r-l)*j/3+.022,y,y+1.44,1.2,'#e9eeea')
-   block(l,r,y+1.42,y+1.46,1.15,1.22,'#f4f3ed')
-  }
+
  }
 }
 for(let i=0;i<7;i++)facade(i)
@@ -209,43 +203,20 @@ group='roof'
 for(let tri of [[0,1,3],[1,2,3],[0,3,4],[0,4,6],[4,5,6]])flat('#d9d6cc',37.1,...tri)
 group='site'
 function land(c,...pts){face(c,...pts.map(([x,z])=>[x,-.33,z]))}
-land('#d8d4c8',[-33,-27],[11.6,-27],[28.8,1.55],[-33,3.5])
-land('#d8d4c8',[-33,3.5],[-11.8,2.7],[-11.8,17.45],[-33,17.45])
 const strip=(c,y,x,X,z,Z)=>face(c,[x,y,z],[X,y,z],[X,y,Z],[x,y,Z])
-strip('#a4ae91',-.31,-32,-28.6,-24,5)
-strip('#abb394',-.31,-28.6,0,-26,-23.3)
-strip('#aab595',-.31,-27,-14,-19.9,-17.1)
-strip('#abaea3',-.32,-28,12,-23,-20)
 const street=edges[1].P
 function road(c,l,r,d,n,y){face(c,street(l,y,d),street(r,y,d),street(r,y,n),street(l,y,n))}
-road('#d2cfc6',-12.5,21,0,1.8,-.325)
-road('#535257',-12.5,21,1.8,7.1,-.324)
-for(let j=-12;j<20;j+=3.6)road('#eeede7',j,j+1.55,4.4,4.5,-.315)
-// Indicative context outside the building. Deterministic positions.
 group='landscape'
 function box(x,y,z,w,h,d,top,light,shade){
  strip(top,y+h,x,x+w,z,z+d)
  for(let a of [x,x+w])face(shade,[a,y,z],[a,y,z+d],[a,y+h,z+d],[a,y+h,z])
  for(let b of [z,z+d])face(light,[x,y,b],[x+w,y,b],[x+w,y+h,b],[x,y+h,b])
 }
-strip('#d9d6ca',-.39,-36,32,-29,21)
-strip('#c3c7af',-.38,-35,30,17.6,20.5)
-strip('#b7be9c',-.37,-35,-32,-28,18)
-strip('#b3bc9c',-.36,-10,25,4,13)
-for(let z=3;z<17;z+=1.4)strip('#c9c6ba',-.355,-11,27,z,z+.032)
-for(let x=-10;x<28;x+=1.4)strip('#c9c6ba',-.355,x,x+.033,3,17)
-for(let x=-4;x<11;x+=2.7)strip('#f8f4e5',-.295,x,x+.07,-26.8,-23.1)
-for(let n of [1.82,7])road('#eeeae0',-14,23,n,n+.12,-.29)
-road('#999d98',-15,24,1.8,7.15,-.335)
-road('#d2ccbd',-15,24,7.15,9,-.34)
-for(let n=2;n<7;n+=.8)road('#efebe1',-11,-8,n,n+.44,-.28)
-for(let i=0;i<7;i++){
- const {P,L}=edges[i]
- if(i!==1)face('#aca99e',P(0,-.278),P(L,-.278),P(L,-.278,.54),P(0,-.278,.54))
-}
 let randSeed=512
 function random(){randSeed=randSeed*16807%2147483647;return randSeed/2147483647}
+const trees=[]
 function tree(x,z,h){
+ trees.push([faces.length,x,z,h])
  const radius=h*.28
  const palette=['#344733','#425538','#4b6039','#536d40','#647843','#768a46','#87984e','#99a85f','#b0b96c']
  box(x-.085,-.28,z-.085,.17,h*.68,.17,'#584a39','#665544','#524838')
@@ -266,9 +237,178 @@ function tree(x,z,h){
  }
 
 }
-for(const [x,z] of [[6,-26],[-30,-19],[-31,-10],[-31,2],[-32,13],[-22,-25],[-14,-25],[-7,-25],[-24,-18],[-17,-18],[-8,9],[1,9],[10,9],[21,9],[26,12],[-6,19],[18,19],[-26,19]])tree(x,z,5.2+random()*3.7)
-for(const [x,z] of [[-28,-17],[-12,-26],[-8,6],[5,12],[13,5]])box(x,-.27,z,6,.83,.68,'#94a077','#788960','#637451')
-for(const [x,z] of [[-27,-22],[4,-21],[13,14],[-32,9]]){
- box(x,-.3,z,.09,4.1,.09,'#373e3c','#505957','#39413f')
- box(x-.38,3.8,z-.14,.84,.12,.32,'#656d69','#39413f','#414843')
+// Sheet 1, fitted to long facade and wing. Concept landscaping.
+const obstacles=[]
+function pad(col,h,...p){face(col,...p.map(([x,z])=>[x,h,z]))}
+function line(c,h,x,z,X,Z,w){
+ let k=w/2/Math.hypot(X-x,Z-z),a=(Z-z)*k,b=(x-X)*k
+ pad(c,h,[x+a,z+b],[X+a,Z+b],[X-a,Z-b],[x-a,z-b])
 }
+function disc(x,z,y,r,c){
+ let q=a=>[x+r*Math.cos(a),y,z+r*Math.sin(a)]
+ for(let i=0;i<24;i++)face(c,[x,y,z],q(i*Math.PI/12),q((i+1)*Math.PI/12))
+}
+const path='#e8e2d4',lawn='#91ad68',paintLine='#f5f1df'
+strip('#d1ccbe',-.39,-36,32,-31,18)
+strip('#b0b998',-.38,-43,-36,-31,-16)
+strip(path,-.35,-36,-28,-30,16.35)
+strip(path,-.34,-33,12,-28,-16.35)
+pad(path,-.34,[10,-27],[12,-27],[18,-16.35],[10,-16.35])
+pad('#999996',-.335,[-12.55,2],[28.2,1],[32,7.6],[-12.55,8.4])
+strip('#999996',-.335,-12.55,-7,8.4,17)
+strip('#d6c8b3',-.337,-7,31,8.4,17)
+road('#dbd6c9',-18,23,0,1.8,-.327)
+road('#65676a',-18,23,1.8,10.2,-.324)
+for(let n of [1.92,10])road('#eeeae0',-18,23,n,n+.09,-.31)
+for(let j=-17;j<22;j+=4)road('#eeede7',j,j+1.8,5.95,6.05,-.31)
+road('#d6d1c2',-18,23,10.2,11.7,-.33)
+strip(lawn,-.302,-41.75,-35.25,-30.4,-16.35)
+strip(lawn,-.303,-35.25,-12,-30.4,-22.1)
+pad(lawn,-.303,[-12,-30.4],[-9,-27.2],[-9,-22.1],[-12,-22.1])
+strip(lawn,-.303,-9,-.38,-26.65,-22.1)
+strip(lawn,-.303,-34.5,-29,-16.35,.85)
+strip(lawn,-.303,-34.5,-29,2,15.6)
+strip(lawn,-.303,-28,-15.6,-19,-16.96)
+strip(lawn,-.303,-8.6,-1.65,-19,-16.96)
+for(let x=-34;x< -2;x+=1.4)line('#c4bfaf',-.327,x,-22,x,-16.45,.023)
+for(let z=-22;z< -16.5;z+=1.4)line('#c4bfaf',-.326,-35,z,-1,z,.023)
+const paths=[[-37,-16.4,-37,-26],[-37,-26,-31,-25.6],[-31,-25.6,-25,-26.6],[-25,-26.6,-23,-25.5],[-23,-25.5,-18,-25.2],[-18,-25.2,-17.7,-22],[-31.6,-16.5,-31.6,1]]
+for(let p of paths)line('#e2d9c4',-.282,...p,1.17)
+for(let [x,z] of [[-37,-26],[-23,-25.5],[-31.6,-7.85]]){
+ disc(x,z,-.27,1.94,'#ada28e');disc(x,z,-.255,1.81,path)
+ disc(x,z,-.24,1.36,'#d5b387')
+ for(let j=0;j<6;j++){
+  const a=j*Math.PI/3,X=x+1.34*Math.sin(a),Z=z+1.34*Math.cos(a)
+  box(X-.27,-.25,Z-.27,.54,.45,.54,'#b77b48','#94623d','#704b32')
+  obstacles.push([X,Z,0,.28,.28])
+ }
+}
+for(const [x,z] of [[-40,-29],[-40,-22],[-39,-18],[-34,-28],[-30,-24],[-26,-28],[-20,-28],[-14,-27],[-11,-24],[-6,-24],[-2,-23.6],[-33,-13],[-30,-4],[-32,4],[-31,10],[-33,14],[-25,-18],[-18,-18],[-5,-18]])tree(x,z,4.2+random()*2.3)
+const treeEnd=faces.length
+for(const [x,z] of [[-35.55,-17.75],[11.05,-26.35]]){
+ box(x-.13,-.3,z-.13,.26,.92,.26,'#fa4934','#ce3325','#992c24')
+ box(x-.24,.23,z-.09,.48,.18,.18,'#d94427','#b1241a','#751d19')
+ obstacles.push([x,z,0,.17,.17])
+}
+const bays=[]
+pad('#787b7c',-.293,[-.2,-26.44],[11.6,-26.44],[14.45,-21.93],[-.2,-21.93])
+pad('#787b7c',-.293,[-1.5,-20.43],[15.17,-20.43],[17.5,-16.47],[-1.5,-16.47])
+for(let row of [0,1]){
+ const sign=row?-1:1,z=row?-18.5:-24.14,start=row?.57:2.1,step=row?3.03:2.82
+ for(let i=0;i<(row?5:4);i++){
+  const x=start+i*step
+  bays.push([x,z,sign])
+  for(let d of [-1,1])line(paintLine,-.267,x+1.48*d-1.58*sign,z-1.58,x+1.48*d+1.58*sign,z+1.58,.055)
+ }
+}
+// Three original vehicle meshes. Local axes: length, width, height.
+function car(i,col,type,reverse=false){
+ const [x,z,s]=bays[i],a=Math.PI*s/4+(reverse?Math.PI:0)
+ const suv=type==='suv',hatch=type==='hatch',L=hatch?1.94:suv?2.11:2.18,W=suv?.903:.857
+ const R=suv?.351:.313,ax=L*.613,H=suv?1.67:hatch?1.49:1.43,Y=suv?1.037:.936
+ obstacles.push([x,z,a,L,W])
+ const P=([u,v,h])=>[x+Math.cos(a)*u-Math.sin(a)*v,h-.288,z+Math.sin(a)*u+Math.cos(a)*v]
+ const Q=(c,...p)=>face(c,...p.map(P))
+ const tone=(c,k)=>'#'+[1,3,5].map(n=>Math.min(255,Math.round(parseInt(c.slice(n,n+2),16)*k)).toString(16).padStart(2,'0')).join('')
+ const C=k=>tone(col,k),rubber='#1b1e23',black='#14191e',silver='#c3cbd0'
+ const panel=(c,A,B,C,D)=>Q(c,A,B,C,D)
+ function solid(c,u,v,h,l,w,t){
+  const p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([b,d])=>[u+b*l/2,v+d*w/2,h])
+  const q=p.map(([b,d])=>[b,d,h+t]);Q(c,...q)
+  for(let k=0;k<4;k++){const j=(k+1)%4;Q(tone(c,k%2?.76:.87),p[k],p[j],q[j],q[k])}
+  Q(tone(c,.52),...p)
+ }
+ surface=7;group='vehicles'
+ solid('#353637',0,0,.028,L*1.83,1.56,.008)
+ solid(black,0,0,.185,L*1.93,W*1.59,.16)
+ const rear=suv||hatch?-L+.14:-1.61
+ const waist=u=>Y-.045*u-.105*Math.max(0,u-1.15)
+ const width=u=>W-.2*Math.max(0,Math.abs(u)-L+.34)
+ const stations=[-L,-L+.15,-L+.36,-ax,-.74,-.22,.5,.96,ax,L-.34,L-.13,L].sort((a,b)=>a-b)
+ function arch(u){return Math.abs(Math.abs(u)-ax)<R+.09?R+Math.sqrt((R+.09)**2-(Math.abs(u)-ax)**2):.176}
+ for(const b of [-ax,ax])for(let j=0;j<=12;j++)stations.push(b+(R+.08999)*Math.cos(Math.PI*j/12))
+ stations.sort((a,b)=>a-b)
+ for(const sign of [-1,1]){
+  function slice(u){
+   const w=width(u)*sign,y=waist(u),low=arch(u)
+   return [[u,w*.98,low],[u,w,y-.115],[u,w*.992,y-.052],[u,w*.94,y],[u,w*.78,y+.025],[u,0,y+.047]]
+  }
+  let p=slice(stations[0])
+  for(const u of stations.slice(1)){
+   let q=slice(u)
+   for(let j=0;j<5;j++)Q(C([.73,.89,1.04,.95,1][j]),p[j],q[j],q[j+1],p[j+1])
+   p=q
+  }
+  solid(suv?rubber:C(.56),0,sign*(W-.029),.153,2*(ax-R-.092),.087,.097)
+  for(const b of [-ax,ax]){
+   const point=(r,v,t)=>[b+r*Math.cos(t),sign*v,R+r*Math.sin(t)]
+   const ring=(r,v,d,w,c,n=24,span=Math.PI*2)=>{
+    for(let k=0;k<n;k++){
+     const t=k*span/n,T=(k+1)*span/n
+     Q(tone(c,.84+.16*Math.sin(t)),point(r,v,t),point(r,v,T),point(d,w,T),point(d,w,t))
+    }
+   }
+   ring(R+.09,W+.004,R+.06,W+.013,suv?rubber:C(.64),14,Math.PI)
+   ring(R+.064,W+.009,R+.065,W-.24,black,14,Math.PI)
+   ring(R,W-.195,R,W-.032,rubber)
+   ring(R,W-.032,R*.91,W+.006,'#333539')
+   ring(R*.91,W+.006,R*.68,W+.01,'#202329')
+   ring(R*.68,W+.011,R*.61,W+.012,silver)
+   ring(R*.62,W+.003,.008,W+.003,'#34373d',16)
+   for(let j=0;j<(suv?6:5);j++){
+    const t=j*Math.PI*2/(suv?6:5)
+    for(let d of [-1,1])Q(silver,point(.034,W+.018,t-.24),point(.034,W+.018,t+.24),point(R*.64,W+.014,t+d*.22+.065),point(R*.64,W+.014,t+d*.22-.065))
+   }
+   ring(.051,W+.022,.004,W+.023,'#909ba3',10)
+  }
+  const rt=rear+(suv||hatch?.29:.77),ft=hatch?.27:.38,front=1.05
+  const cuts=[[rear,rt],[-.37,-.37],[-.254,-.254],[front,ft]]
+  const bottom=u=>[u,sign*(W*.94+.002),waist(u)]
+  const top=u=>[u,sign*W*.751,H-.055]
+  for(let j=0;j<3;j++){
+   let [l,m]=cuts[j],[r,n]=cuts[j+1]
+   const f=(u,v,t)=>[u*(1-t)+v*t,sign*(W*(.94-.189*t)+.002),waist(u)*(1-t)+(H-.055)*t]
+   const p=f(l,m,.52),q=f(r,n,.52)
+   Q(j===1?black:'#23313d',bottom(l),bottom(r),q,p)
+   Q(j===1?black:'#405365',p,q,top(n),top(m))
+   Q(silver,bottom(l),bottom(r),[r,sign*W*.948,waist(r)-.019],[l,sign*W*.948,waist(l)-.019])
+  }
+  for(const [u,v] of [[rear,rt],[front,ft]]){
+   Q(C(.9),bottom(u),[u,sign*.65,waist(u)+.025],[u,0,waist(u)+.047],[u,0,waist(u)+.064])
+   Q(C(.9),bottom(u),[u,0,waist(u)+.064],[u,sign*(W*.94-.012),waist(u)+.018])
+   const k=u===front?1:-1
+   Q(C(.92),bottom(u),top(v),top(v+k*.086),bottom(u+k*.065))
+   for(let j=0;j<6;j++){
+    const edge=(t,b)=>[u+(v-u)*t,b*(W*(.94-.189*t)-.012),waist(u)*(1-t)+(H-.055)*t+(b===0?.063:.018)+.027*Math.sin(Math.PI*t)]
+    Q(tone('#41576b',.67+j*.095),edge(j/6,sign),edge(j/6,0),edge((j+1)/6,0),edge((j+1)/6,sign))
+   }
+  }
+  Q(C(.97),top(rt-.086),top(ft+.086),[ft+.086,sign*.5,H],[rt-.086,sign*.5,H])
+  Q(C(1.03),[ft+.086,sign*.5,H],[rt-.086,sign*.5,H],[rt-.086,0,H+.012],[ft+.086,0,H+.012])
+  if(suv)solid('#61666a',-.49,.56*sign,H+.004,1.65,.045,.038)
+  for(let u of [-1.04,-.31,.98]){
+   const lower=u<-.9?.646:.256
+   solid(C(.46),u,sign*(W+.001),lower,.011,.009,waist(u)-lower-.104)
+   if(u<0)solid(silver,u+.152,sign*(W+.012),waist(u)-.145,.175,.034,.032)
+  }
+  solid(black,.78,sign*.858,Y-.016,.14,.21,.05)
+  solid(col,.753,sign*.99,Y+.014,.166,.195,.098)
+  solid('#52616c',.665,sign*.99,Y+.021,.012,.172,.073)
+ }
+ for(let k of [-1,1]){
+  const w=width(L),y=waist(L*k)
+  solid(C(.78),k*(L-.078),0,.18,.155,2*w,y-.18)
+  solid(black,k*L,0,.215,.024,1.38,.087)
+  solid('#191e25',k*(L+.007),0,.355,.023,k>0?1.04:.65,k>0?.316:.189)
+  if(k>0)for(let j=0;j<5;j++)solid('#505861',L+.024,0,.39+j*.055,.009,.99,.012)
+  solid('#e7e7df',k*(L+.03),0,.406,.012,.448,.105)
+  for(let d of [-1,1]){
+   const c=k>0?'#a4b1b9':'#a21f28'
+   solid(c,k*(L+.011),d*.573,y-.181,.023,.399,1.22e-1)
+   solid(k>0?'#f2f6fa':'#ff4f37',k*(L+.028),d*.573,y-.098,.014,.388,.025)
+   Q(c,[k*L,d*w,y-.18],[k*(L-.33),d*(W+.005),y-.121],[k*(L-.33),d*(W+.006),y-.059],[k*L,d*w,y-.059])
+  }
+ }
+ surface=0
+}
+car(0,'#eeeae1','sedan');car(2,'#455f79','suv');car(4,'#777d80','hatch');car(6,'#f5f4ef','suv');car(7,'#a54138','sedan')
