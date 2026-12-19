@@ -1041,11 +1041,9 @@ function solarFrame(w,h,sun,cx,cy,scale){
     if(shadow||!lit)continue
     out[p]=29;out[p+1]=42;out[p+2]=63;out[p+3]=100*lit*clamp01((160-Math.max(Math.abs(x),Math.abs(z)))/60);continue
    }
-   let wash=0
-   if(day<1&&y>0&&y<8&&gr[id].m===0&&gr[id].group!=='landscape')wash=(1-day)*Math.max(0,1-Math.abs(y-5.1)/2.8)*.42
-   out[p]=colors[i]+shadow*colors[i+3]+wash*255
-   out[p+1]=colors[i+1]+shadow*colors[i+4]+wash*161
-   out[p+2]=colors[i+2]+shadow*colors[i+5]+wash*69
+   out[p]=colors[i]+shadow*colors[i+3]
+   out[p+1]=colors[i+1]+shadow*colors[i+4]
+   out[p+2]=colors[i+2]+shadow*colors[i+5]
    out[p+3]=255
   }
  }
