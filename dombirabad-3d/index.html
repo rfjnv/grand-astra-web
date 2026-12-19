@@ -1,0 +1,70 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Домбирабад · Grand Astra</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#223b33;background:linear-gradient(166deg,#c1d3df 0%,#eff2ef 36%,#f4efe6 64%,#dfdcd3 100%);font:15px Arial,sans-serif;height:100dvh;overflow:hidden;--pad:clamp(18px,3.5vw,60px)}
+button{cursor:pointer;font:inherit;color:inherit;border:0;background:transparent;display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:0 14px;border-radius:30px}
+button:hover{background:#e4ebe5}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+canvas,#pins{position:absolute;inset:0;touch-action:none}#pins,header,hgroup{pointer-events:none}header{position:absolute;top:4%;left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:11px;font:20px Georgia;letter-spacing:2px}.brand svg{width:39px;height:39px}
+.pill,dialog{background:#fffffff5;box-shadow:0 3px 16px #243b3010,0 1px 3px #223b3312;border-radius:40px;pointer-events:auto}.pill{display:flex;padding:5px}#list{padding:0 20px;height:49px}
+hgroup{position:absolute;top:16%;left:var(--pad)}h1,h2{font:normal clamp(38px,4vw,70px) Georgia;margin:9px 0;letter-spacing:-.04em}small{font:600 11px Arial;letter-spacing:2px;color:#657769}address{display:flex;align-items:center;gap:5px;font:15px Arial;color:#53665e}address svg{width:17px}
+nav,aside,footer{position:absolute;bottom:5%}nav{left:50%;transform:translateX(-50%);white-space:nowrap}nav button{padding:0 19px}button.on,.pin,.pin:hover{background:#204d40;color:white}aside{right:var(--pad);flex-direction:column}aside button,.close{width:44px;padding:0}footer{left:var(--pad);font-size:13px;color:#64746a;display:flex;align-items:center;gap:9px;height:54px}
+.pin{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:38px;min-height:38px;border:2px solid white;box-shadow:0 0 0 6px #ffffff55,0 3px 9px #0003;padding:0;touch-action:none}.pin:before{content:'';position:absolute;inset:-6px}.pin:hover{background:#377762}
+dialog{width:min(420px,94vw);border:0;color:inherit;padding:0;border-radius:24px;max-height:90dvh}dialog::backdrop{background:#102b2566;backdrop-filter:blur(4px)}.close{position:absolute;right:12px;top:12px;background:white;z-index:1}article{padding:26px}h2{font-size:31px;margin-bottom:17px}p{line-height:1.55;margin:0;color:#46574f}.row{width:100%;justify-content:start;padding:12px 0;border-top:1px solid #ddd;border-radius:0;gap:14px}.row img{width:76px;height:58px;object-fit:cover;border-radius:10px}.row svg{margin-left:auto}.photo{display:block;width:100%;max-height:48dvh;object-fit:contain;background:#efeee8}
+#render{position:absolute;inset:11% 4% 16%;width:92%;height:73%;object-fit:contain}.flat #pins,.flat canvas,.flat aside,.flat hgroup,.flat footer,[hidden]{display:none!important}
+@media(max-width:850px){footer{bottom:calc(4% + 64px);height:26px;width:100%;left:0;justify-content:center}aside{bottom:20%}hgroup{top:13%}.brand{font-size:15px;letter-spacing:1px;gap:6px}.brand svg{width:31px}#list{font-size:14px;padding:0 13px;height:44px}nav{bottom:4%}nav button{padding:0 14px}aside button{width:40px}address{font-size:14px}}
+@media(max-height:560px){footer,hgroup{display:none}aside{bottom:5%}nav{bottom:2%}}
+
+.identity{pointer-events:auto;background:#0e0e10;border-radius:8px;padding:0 1em;gap:.9em;font-size:clamp(8px,1vw,12px);height:5.6em;min-height:44px}
+.identity:hover{background:#0e0e10;box-shadow:0 3px 12px #0002}
+.identity span{display:block;background-image:url(Grand-Astra-1.webp);background-repeat:no-repeat}
+.identity span:first-child{width:2.65em;height:4em;background-size:13em;background-position:center 31.8%}
+.identity span:last-child{width:13.9em;height:1.3em;background-size:19.2em;background-position:center 62%}
+#modal:has(.fullmark){background:#0e0e10;border-radius:10px}
+.fullmark{display:block;width:100%}
+button:focus-visible{outline:3px solid #588eb7;outline-offset:3px}
+@media(max-height:730px){hgroup{top:16%}}
+#views{position:absolute;top:46%;left:var(--pad);display:flex;flex-direction:column;gap:6px}#views button{background:#fffffff5;justify-content:start;box-shadow:0 2px 8px #243b301a}.flat #views{display:none} @media(max-width:1000px){#views{top:auto;left:50%;transform:translateX(-50%);bottom:16%;flex-direction:row;white-space:nowrap}#views button{font-size:12px;padding:0 10px}footer{display:none}} @media(max-height:560px){#views{bottom:14%}}
+#views button[aria-pressed=true]{background:#204d40;color:white}
+.pin{min-height:44px;width:44px}
+@media(max-width:1000px){aside{right:7px;bottom:38%;padding:2px}aside button{width:44px}#views{bottom:14%}hgroup{top:14%}h1{font-size:34px}nav{bottom:3%}}
+@media(max-height:560px){hgroup{display:none}#views{left:10px;transform:none;top:26%;bottom:auto;flex-direction:column}aside{bottom:25%}nav{bottom:1%}}
+
+canvas{cursor:grab}canvas:active{cursor:grabbing}
+#views{top:39%}#views button{min-width:112px}
+#ratio{position:absolute;bottom:14%;left:50%;transform:translateX(-50%);background:#223b33;color:white;white-space:nowrap;font-size:13px}
+.detail hgroup,.detail footer,.flat #ratio,.detail aside~footer{display:none}
+.detail #views button{box-shadow:0 2px 9px #0002}
+@media(max-width:1000px){#views{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;bottom:12%;top:auto}#views button{min-width:94px;justify-content:center;font-size:13px}nav{bottom:2%}#ratio{bottom:26%}aside{bottom:42%}hgroup{top:12%}}
+@media(max-height:660px){#views{top:auto;bottom:12%}#ratio{bottom:29%}hgroup{display:none}}
+@media(max-height:540px){#views{display:grid;grid-template-columns:repeat(2,1fr);bottom:18%;left:5px;top:auto;transform:none}#views button{min-width:70px;padding:0 6px;font-size:11px}#ratio{bottom:17%;left:57%}aside{bottom:18%}}
+#spin{font-size:13px}#spin[aria-pressed=true]{background:#204d40;color:white}@media(max-width:1000px){aside{bottom:38%}}@media(max-height:540px){aside{bottom:18%}}@media(min-width:1001px) and (max-height:740px){#views{top:31%}hgroup{top:13%}footer{display:none}} canvas{filter:drop-shadow(0 14px 12px rgba(52,43,29,.13))}
+.detail canvas{filter:none}
+#marksBtn{font-size:18px}
+#marksBtn[aria-pressed=true]{background:#204d40;color:#fff}
+@media(max-width:1000px){aside{bottom:35%}}
+@media(max-height:540px){aside{bottom:14%}}
+
+.flat #render{width:100%;height:100%;inset:0;object-fit:contain}
+.flat #views,.flat #ratio{display:none!important}
+.flat{background:linear-gradient(#adc0d1,#d3d9dd 40%,#ede4d7 82%,#9e978c)}
+.flat nav{bottom:2%}
+@media(max-aspect-ratio:4/5){.flat #render{top:11%;height:77%}}
+@media(max-width:600px){nav button{padding:0 12px;font-size:13px}nav button svg{display:none}}
+#finishes{position:absolute;top:4%;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:3}
+#finishes button{font-size:14px;gap:8px}
+#finishes button:before{content:"";width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 1px #ffffff80;background:linear-gradient(135deg,#a9b7c4,#394550)}
+#finishes #dayOption:before{background:linear-gradient(135deg,#e9e6df 50%,#5c5349 50%)}
+#finishes button[aria-pressed=true]{background:#204d40;color:white}
+@media(max-width:830px){#finishes{top:calc(4% + 58px);padding:3px}#finishes button{font-size:13px;padding:0 12px}hgroup{top:calc(4% + 118px);left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}hgroup address,hgroup small{display:none}hgroup h1{margin:0;font-size:27px}.flat #render{top:calc(4% + 115px);height:calc(88% - 135px)}}
+@media(max-height:740px) and (max-width:830px){hgroup{display:none}}
+@media(max-height:540px){#finishes{top:2%;left:50%}header{top:2%}.identity{font-size:7px}#list{font-size:0;gap:0}#finishes button{padding:0 8px;font-size:12px}.flat #render{top:14%;height:70%}}
+</style><body>
+<canvas id="view"></canvas><div id="pins"></div><img id="render" hidden src="sunset.webp" alt="Домбирабад · расчётный вид с улицы">
+<header><button class="identity" aria-label="Grand Astra — открыть логотип" aria-haspopup="dialog"><span></span><span></span></button><button class="pill" id="list" data-icon="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5">Объекты</button></header>
+<div class="pill" id="finishes" role="group" aria-label="Вариант фасада"><button id="dayOption" aria-pressed="true">Daylight</button><button id="graphite" aria-pressed="false">Графит</button></div>
+<hgroup><small>ЭСКИЗНЫЙ ПРОЕКТ · 360°</small><h1>Домбирабад</h1><address data-icon="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0">Ташкент, ул. Гавхар, 122</address></hgroup>
+<footer data-icon="M5 8C-3 13 6 18 19 14M19 14l-4-3m4 3-3 4M19 8Q24 10 21 12M8 7h8">360° · Потяните для обзора</footer>
+<nav class="pill"><button id="sunset">Рендер</button><button id="model" class="on" data-icon="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10">Обзор 360°</button><button id="photo" data-icon="M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.1">Оригинал</button></nav>
+<div id="views"><button id="streetView">С улицы</button><button id="courtView">Со двора</button><button id="topView">Сверху</button><button id="doorView">Вход</button><button id="windowView">Окно</button><button id="balcView">Балкон</button></div><button id="ratio" hidden>Пропорции листа 7</button><aside class="pill"><button id="spin" aria-label="Автообзор 360 градусов" aria-pressed="false">360°</button><button id="marksBtn" aria-label="Показать метки" aria-pressed="false" data-icon="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"></button><button id="plus" aria-label="Приблизить" data-icon="M5 12h14M12 5v14"></button><button id="minus" aria-label="Отдалить" data-icon="M5 12h14"></button><button id="reset" aria-label="Исходный вид" data-icon="M3 10a9 9 0 1 1 2 8M3 4v6h6"></button></aside>
+<dialog id="modal"><button class="close" aria-label="Закрыть" data-icon="M6 6l12 12M18 6 6 18"></button><div id="content"></div></dialog>
+<script src="cards.js"></script><script src="geometry.js"></script><script src="mesh.js"></script><script src="render.js"></script><script src="uv.js"></script><script src="gpu.js"></script><script src="app.js"></script></html>
