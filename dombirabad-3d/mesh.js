@@ -8,10 +8,10 @@ const edges=F.map(([x,z],i)=>{
  const [X,Z]=F[(i+1)%F.length],L=Math.hypot(X-x,Z-z),a=(X-x)/L,b=(Z-z)/L
  return {L,a,b,P:(u,y,n=0)=>[x+a*u+b*n,y,z+b*u-a*n]}
 })
-const stone='#f7f7f5',pale='#fefefe',dark='#343435',metal='#45433f'
+const stone='#f5ddc7',pale='#ffeede',dark='#343435',metal='#45433f'
 function facade(i){
  const {P,L}=edges[i],front=i===1,side=i===0
- const wall=stone
+ const wall=front?stone:side?'#ffe9d5':i===4?'#eed8c4':i===2?'#f6e0cd':i===5?'#ffe8d5':'#f9e5d1'
  function rect(l,r,b,t,n,col){face(col,P(l,b,n),P(r,b,n),P(r,t,n),P(l,t,n))}
  function block(l,r,b,t,d,n,col,shade='#a9a399',cap='#f5f1e8'){
   rect(l,r,b,t,n,col)
@@ -148,12 +148,12 @@ function facade(i){
   const axes=[3.8,8.13,12.46,16.79]
   for(let j=0;j<4;j++){
    let m=axes[j]
-   rect(m-1.33,m+1.33,5.3,31.8,.03,'#f7f7f5')
+   rect(m-1.33,m+1.33,5.3,31.8,.03,'#e9cfb9')
    for(let h=1;h<6;h++)glass(m-1.04,m+1.04,levels[h]+.02,levels[h]+3.66,.07,j+h)
-   for(let u of [m-1.62,m+1.33])block(u,u+.29,5.3,37.95,.01,.29,'#fefefe','#b9ad9c')
-   for(let u of [m-1.33,m+1.22])block(u,u+.11,5.3,31.8,.04,.17,'#babcbb')
+   for(let u of [m-1.62,m+1.33])block(u,u+.29,5.3,37.95,.01,.29,'#ffe9d6','#b9ad9c')
+   for(let u of [m-1.33,m+1.22])block(u,u+.11,5.3,31.8,.04,.17,'#d6b491')
    rect(m-1.33,m+1.33,32.32,37.57,.05,'#c6bcae')
-   rect(m-1.2,m+1.2,32.49,37.35,.07,'#f7f7f5')
+   rect(m-1.2,m+1.2,32.49,37.35,.07,'#e8dece')
    glass(m-1.04,m+1.04,32.93,35.8,.1,j)
    block(m-1.16,m+1.16,36.12,36.33,.08,.25,'#d3c6b4')
   }
@@ -166,8 +166,8 @@ function facade(i){
   block(0,L,37.85,H,.03,.46,pale)
  }else{
   // Blank courtyard walls follow continuous wall lines on the plans.
-  for(let u=2;u<L;u+=2)rect(u,u+.022,0,H,.005,'#c9cbca')
-  for(let y=.5;y<H;y+=1.325)rect(0,L,y,y+.022,.007,'#d1d2d1')
+  for(let u=2;u<L;u+=2)rect(u,u+.022,0,H,.005,'#d7bda6')
+  for(let y=.5;y<H;y+=1.325)rect(0,L,y,y+.022,.007,'#d8bfa8')
   if(i===3)for(let j=0;j<18;j++)rect(L-(j+1)*.16,L-j*.16,0,37.1,.008,'#'+(0xf9e5d1-(18-j)*0x020202).toString(16));
   rect(0,L,0,.46,.009,'#79766f')
   const exits=side?[[16.75,18.4],[20.7,22.35],[41.15,42.72]]:i===6?[[6.8,9]]:[]
@@ -176,7 +176,7 @@ function facade(i){
    const exit=exits.find(([l,r])=>m>l&&m<r)
    const l=m-.665,r=m+.665
    const bottom=exit?3.55:.46
-   rect(l,r,bottom,H,.023,'#f7f7f5')
+   rect(l,r,bottom,H,.023,'#f6e3cf')
    for(let f=exit?1:0;f<7;f++){
     const y=levels[f]+.89,t=y+2.91
     glass(l,r,y,t,.045,j+f,false)
@@ -188,7 +188,7 @@ function facade(i){
     const z=y%5.3
     if(z<.84||z>3.9)rect(l,r,y,y+.014,.028,'#cebfac')
    }
-   for(const u of [l-.13,r])block(u,u+.13,bottom,H,.01,.21,'#fefefe','#b5b6b5')
+   for(const u of [l-.13,r])block(u,u+.13,bottom,H,.01,.21,'#fff1df','#beaa95')
   }
   for(const [l,r] of exits){
    block(l-.18,r+.18,0,3.5,.16,.22,metal)
@@ -298,7 +298,17 @@ for(let row of [0,1]){
  for(let i=0;i<(row?5:4);i++){
   const x=start+i*step
   bays.push([x,z,sign])
-  for(let d of [-1,1])line(paintLine,-.267,x+1.48*d-1.58*sign,z-1.58,x+1.48*d+1.58*sign,z+1.58,.055)
+  // Each shared boundary is drawn once, clipped to the asphalt.
+  const left=row?-1.5:-.2, right=row?15.17:11.6
+  const edge=t=>right+(row?2.33:2.85)*(z+t+(row?20.43:26.44))/(row?3.96:4.51)
+  function mark(center){
+   let lo=-1.58,hi=1.58
+   while(lo<hi&&(center+sign*lo<left+.05||center+sign*lo>edge(lo)-.05))lo+=.02
+   while(hi>lo&&(center+sign*hi<left+.05||center+sign*hi>edge(hi)-.05))hi-=.02
+   if(hi>lo)line(paintLine,-.286,center+sign*lo,z+lo,center+sign*hi,z+hi,.07)
+  }
+  if(!i)mark(x-step/2)
+  mark(x+step/2)
  }
 }
 // Three original vehicle meshes. Local axes: length, width, height.
@@ -412,3 +422,8 @@ function car(i,col,type,reverse=false){
  surface=0
 }
 car(0,'#eeeae1','sedan');car(2,'#455f79','suv');car(4,'#777d80','hatch');car(6,'#f5f4ef','suv');car(7,'#a54138','sedan')
+
+// Continuous paved aisle between the two rows.
+group='landscape';surface=7
+pad('#57595c',-.296,[-.2,-21.94],[14.45,-21.94],[15.17,-20.42],[-1.5,-20.42])
+surface=0

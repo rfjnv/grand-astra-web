@@ -40,7 +40,7 @@ function renderer(canvas){
  varying vec3 world,coord,base;
  void main(){world=pos;coord=uvw;base=rgb;if(officeMode>0.){
  world=origin+corner.xyz*dims;world.y+=officeMode;
- coord=vec3(0.,0.,tint.b>tint.r+.08?9.:8.);base=tint*corner.w;
+ coord=vec3(0.,0.,8.);base=tint*corner.w;
  }
  if(officeMode<0.)world=pos*origin.z+vec3(origin.x,0.,origin.y);
  gl_Position=camera*vec4(world,1.);}
@@ -48,6 +48,7 @@ function renderer(canvas){
  shader(gl.FRAGMENT_SHADER,`
  precision highp float;
  uniform sampler2D lightmap;
+ uniform float glassAlpha;
  uniform float dayMode,ready,angle,elevation;
  varying vec3 world,coord,base;
  float hash(vec2 p){
@@ -61,7 +62,6 @@ function renderer(canvas){
  }
  void main(){
   float m=coord.z;
-  if(m>8.5&&fract(world.y*1.7)>.06&&fract((world.x+world.z)*.9)>.04)discard;
   if(m>4.5&&m<5.5){if(dayMode<.5)discard;m=0.;}
   vec3 c=base;
   if(m<3.5&&ready>.5)c=texture2D(lightmap,coord.xy).rgb;
@@ -94,8 +94,7 @@ function renderer(canvas){
    if(world.y<-.21&&base.g>base.r)c*=.85+.25*noise(st*4.);
    if(world.y<.25&&world.y>-.21)c*=.87+.13*smoothstep(-.21,.25,world.y);
   }
-  if(m<.5&&world.y>0.&&base.r>.94&&base.b>.92)c=mix(c,vec3(dot(c,vec3(.33,.5,.17))*1.07),.94);
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c,glassAlpha>0.?glassAlpha:1.);
  }`)
  gl.linkProgram(program);gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
@@ -135,11 +134,11 @@ function renderer(canvas){
   const p=[0,0,0];p[i]=v;p[(i+1)%3]=k&1;p[(i+2)%3]=k>>1;cube.push(...p,[.8,v?1:.62,.88][i])
  }
  gl.bindBuffer(gl.ARRAY_BUFFER,unit);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(cube),gl.STATIC_DRAW)
- const records=items.map(b=>[b.x,b.y,b.z,b.X-b.x,b.h,b.Z-b.z,...[16,8,0].map(i=>(b.color>>i&255)/255)])
+ const records=items.filter(b=>!b.glass).map(b=>[b.x,b.y,b.z,b.X-b.x,b.h,b.Z-b.z,...[16,8,0].map(i=>(b.color>>i&255)/255)])
  function officeDraw(){
   const f=storey()
   if(!furnished||f<1)return
-  const data=records.filter(([x,y,z,w,h,d])=>Math.hypot(x-walker.x,z-walker.z)<25||Math.max(w,d)>.7)
+  const data=records
   gl.uniform1f(officeMode,datum(f))
   gl.bindBuffer(gl.ARRAY_BUFFER,unit)
   const l=loc('corner');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,4,gl.FLOAT,false,16,0)
@@ -150,6 +149,16 @@ function renderer(canvas){
    ext.drawArraysInstancedANGLE(gl.TRIANGLES,0,36,data.length)
    for(let a of args){ext.vertexAttribDivisorANGLE(a,0);gl.disableVertexAttribArray(a)}
   }else for(let b of data){args.forEach((a,i)=>gl.vertexAttrib3fv(a,b.slice(3*i,3*i+3)));gl.drawArrays(gl.TRIANGLES,0,36)}
+  // Glass is a separate pass. Never discard opaque chair or desk fragments.
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
+  gl.uniform1f(gl.getUniformLocation(program,'glassAlpha'),.18)
+  for(const b of items)if(b.glass){
+   gl.vertexAttrib3f(args[0],b.x,b.y,b.z);gl.vertexAttrib3f(args[1],b.X-b.x,b.h,b.Z-b.z)
+   gl.vertexAttrib3f(args[2],.54,.76,.81)
+   gl.drawArrays(gl.TRIANGLES,b.X-b.x<b.Z-b.z?0:24,6)
+  }
+  gl.uniform1f(gl.getUniformLocation(program,'glassAlpha'),0)
+  gl.depthMask(true);gl.disable(gl.BLEND)
   gl.disableVertexAttribArray(l);gl.uniform1f(officeMode,0)
  }
  offsets.push(data.length/9)
@@ -174,8 +183,8 @@ function renderer(canvas){
   gl.uniform1f(gl.getUniformLocation(program,'elevation'),walking?walker.tilt:pitch)
   gl.uniform1f(gl.getUniformLocation(program,'dayMode'),daylight?1:0)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
-   const begin=offsets[floorStarts[Math.max(0,i-(stairs(walker.x,walker.z)?1:0))]]
+  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(!indoor()||walker.height>=0)for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
+   const begin=offsets[floorStarts[firstVisibleLevel()]]
    const end=offsets[floorStarts[i+2]]??offsets.at(-1)
    gl.drawArrays(gl.TRIANGLES,begin,end-begin)
    if(indoor())officeDraw()

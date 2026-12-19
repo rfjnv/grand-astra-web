@@ -266,10 +266,16 @@ function construct(){
    const c=h===y?(f<0?'#a0a3a1':'#c7c3b9'):'#eeeae1'
    if(f===0){
     panels([...F.slice(0,2),[25.02,-4.15],[12.53,-4.15],[12.53,2.052],...F.slice(4)],holes,h,c)
-    if(h<0)panels(basement.slice(0,4).concat([[17.68,-16.35],[-28.173,-16.35],[-28.173,16.35],[-35.66,16.35],[-35.66,-16.55],[-41.98,-16.55]]),[],h,c)
+
    }else panels(f<0?basement:F,holes,h,c)
   }
+  if(f===-1)panels(basement.slice(0,4).concat([[17.68,-16.35],[-28.173,-16.35],[-28.173,16.35],[-35.66,16.35],[-35.66,-16.55],[-41.98,-16.55]]),[],-.30,'#eeeae1')
   if(f===7)break
+  // Close the exposed slab edges around each stair opening.
+  for(const {x,X,z,toe} of holes){
+   for(const u of [x,X])scenery('#b9b5ae',[u,y-.3,z],[u,y,z],[u,y,toe],[u,y-.3,toe])
+   for(const v of [z,toe])scenery('#b9b5ae',[x,y-.3,v],[X,y-.3,v],[X,y,v],[x,y,v])
+  }
   for(let b of plan.walls){
    const {x,X,z,Z,k}=b
    if(k==='door'){
@@ -389,6 +395,8 @@ function clipDoor(item){
 const wallGroups=/^(sideTrim|wall|portals|street|canopy|roof)/
 function walkHidden(g,inside){return g==='doorLeaves'||(inside&&wallGroups.test(g))}
 const walkFaces=faces.map(v=>v[1]==='#d1ccbe'&&v[0]==='landscape'?[v[0],v[1],v[2].map(([x,y,z])=>[x,-3.7,z]),v[3]]:clipDoor(v)).concat(surroundings)
+// The previous flight must be visible from the landing before entering the stairwell.
+function firstVisibleLevel(){return indoor()?Math.max(0,storey()):1}
 let walkPrimitives
 function walkRaster(w,h,{rows:[R,U,D],f,near}){
  const pix=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h)
@@ -398,8 +406,9 @@ function walkRaster(w,h,{rows:[R,U,D],f,near}){
  })
  const within=indoor(),level=storey(),index=level+1
  const office=within&&level>0&&typeof furnished!=='undefined'&&furnished?officeCPU(level):[]
- const lower=floorStarts[Math.max(0,index-(stairs(walker.x,walker.z)?1:0))],upper=floorStarts[index+2]??walkPrimitives.length
+ const lower=floorStarts[firstVisibleLevel()],upper=floorStarts[index+2]??walkPrimitives.length
  for(let n=0;n<walkPrimitives.length+office.length;n++){
+  if(n<floorStarts[0]&&within&&walker.height<0)continue
   if(n<walkPrimitives.length&&(walkHidden(walkFaces[n][0],within)||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   const {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
   if(m===5&&!daylight)continue
@@ -435,7 +444,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near}){
     let idx=j*w+k
     if(d<depth[idx])continue
     depth[idx]=d;idx*=4
-    if(has&&baked&&!glass&&rgb!==0xf7f7f5&&rgb!==0xfefefe){
+    if(has&&baked&&!glass){
      const p=4*(2048*Math.floor((v+g*T+e*B)/d)+Math.floor((u+g*S+e*A)/d))
      pix[idx]=baked[p];pix[idx+1]=baked[p+1];pix[idx+2]=baked[p+2]
     }else{pix[idx]=color>>16;pix[idx+1]=(color>>8)&255;pix[idx+2]=color&255}

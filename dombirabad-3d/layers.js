@@ -68,7 +68,7 @@ function layerFrame(mesh,w,h,angle,tilt,magnify,ox,oy){
   const x=mesh.pts[i],y=mesh.pts[i+1],z=mesh.pts[i+2],u=c*x-s*z,v=p*(s*x+c*z)-q*y
   l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);b=Math.max(b,v)
  }
- const k=.91*magnify*Math.min(w/(r-l),h/(b-t))
+ const k=(magnify<=1?.86*magnify:.86+.45*(magnify-1))*Math.min(w/(r-l),h/(b-t))
  const depth=new Float32Array(w*h),ids=new Int32Array(w*h),pix=new Uint8ClampedArray(w*h*4)
  projectSun(mesh,w,h,[c*k,0,-s*k,w*(.5+ox)-(l+r)*k/2,s*p*k,-q*k,c*p*k,h*(.5+oy)-(t+b)*k/2,s*q,p,c*q,0],depth,ids)
  const radius=Math.max(1,Math.round(k*.22))

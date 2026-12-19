@@ -56,10 +56,8 @@ function raster(w,h,project){
      pix[p+3]=255;continue
     }
     if(baked&&uv&&uv[2]){
-     const white=rgb===0xf7f7f5||rgb===0xfefefe
      const tx=uv[0]+Math.min(uv[2]-1,Math.floor((i===2&&a.length===4?A+B:A)*uv[2])),ty=uv[1]+Math.min(uv[3]-1,Math.floor((i===2?B:A+B)*uv[3]))
      const j=(ty*2048+tx)*4
-     if(white){let gray=Math.min(255,(baked[j]+baked[j+1]+baked[j+2])*.36);pix[p]=gray;pix[p+1]=gray;pix[p+2]=gray-2;pix[p+3]=255;continue}
      const glow=spec?(wave*18+12)*(i===2?B:A+B):0
      pix[p]=baked[j]+glow;pix[p+1]=baked[j+1]+glow;pix[p+2]=baked[j+2]+glow;pix[p+3]=255;continue
     }
