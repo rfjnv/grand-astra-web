@@ -91,3 +91,10 @@ body:not(.touch) #stickPad{display:none;box-shadow:none}
 .lightRow span{width:42px;font-size:21px}
 @media(max-height:650px){.realHint{display:none}.realHead{top:10px}.realBase{bottom:6px;width:min(550px,98%)}.realPanel{display:flex;padding:2px}#lightSteps{flex:3}.lightRow{flex:1}.lightRow span{display:none}#lightRange{margin-right:12px}}
 @media(max-width:540px){.realZoom{top:auto;bottom:155px;transform:none;display:flex}.realHead .identity{font-size:7px}}
+#lightSchemes{display:flex;pointer-events:auto;background:var(--glass);padding:4px;margin:0 auto 6px;border:1px solid #ffffff35;border-radius:30px;box-shadow:0 4px 20px #09172725}
+#lightSchemes button{flex:1;min-height:39px;font-size:clamp(12px,3vw,14px);padding:0 3px;white-space:nowrap}
+#realView #lightSchemes [aria-pressed=true]{background:#ffedcf;color:#382b1f}
+@media(max-width:540px){.realZoom{bottom:183px}}
+@media(max-height:740px){#lightSchemes{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(340px,47vw)}.realBase{transform:none;left:0;right:0;margin:auto}.realHead .identity{font-size:6px}}
+@media(max-height:740px) and (max-width:720px){.realHead .identity{visibility:hidden}#lightSchemes{left:10px;transform:none;width:62vw}#lightSchemes button{font-size:11px}}
+@media(max-height:740px) and (max-width:540px){.realHead{top:10px}.realZoom{bottom:132px}#realExit{padding:0 10px;font-size:12px}#lightSchemes{width:calc(100vw - 125px)}#lightSchemes button{font-size:clamp(9px,2.6vw,12px)}}

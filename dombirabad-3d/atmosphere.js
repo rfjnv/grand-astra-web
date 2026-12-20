@@ -1,6 +1,23 @@
 // A separate exterior renderer. All distances use the main project's metres.
 function makeExterior(){
- const model=sunGeometry()
+ // Fixtures exist only in the exterior scene.
+ const garden=[[-34,-21.6],[-27,-21.6],[-19,-21.6],[-11,-21.6],[-4,-21.6],[-32.5,-13],[-32.5,-3],[-32.5,6]]
+ const count=faces.length,previous=group
+ let model
+ try{
+  group='bollard'
+  for(const [x,z] of garden){
+   box(x-.09,-.34,z-.09,.18,.74,.18,metal,metal,metal)
+   group='diffuser'
+   box(x-.085,.4,z-.085,.17,.15,.17,metal,'#ffeac4','#f7dfba')
+   group='bollard'
+  }
+  model=sunGeometry()
+ }finally{faces.length=count;group=previous}
+ model.garden=garden
+ model.plants=trees.map(([,x,z])=>[x,z])
+ model.front=edges[1].a
+ model.depth=edges[1].b
  for(const [i,g] of model.groups.entries()){
   if(!(g.m>0&&g.m<4))continue
   const pts=faces[i][2]
@@ -38,7 +55,13 @@ function atmosphereEngine(mesh){
  ]
  let oldKey='',dep,ids,shadowKey='',shadow
 
- function render({w,h,angle,eye,zoom,phase,quick}){
+ function render({w,h,angle,eye,zoom,phase,quick,scheme=1}){
+  const quiet=scheme===0,signature=scheme===2
+  // Offsets in metres along the side wall, centred between window bays.
+  const accents=[3.09,12.75,22.99,31.75,40.49]
+  const portals=[1.12,6.94,13.42,19.23]
+  const wash=(offset,height,width,reach)=>exp(-((offset/(width+.015*height))**2)-height/reach)
+  const pool=(dx,dz,radius)=>max(0,1-(dx*dx+dz*dz)/(radius*radius))**2
   const idx=min(3,floor(phase)),t=smooth(phase-idx)
   const shadeSize=quick?448:1536
   const [zen,hor,amb,sun,alt,bearingKey,lights]=keys[idx].map((k,i)=>Array.isArray(k)?k.map((v,j)=>mix(v,keys[idx+1][i][j],t)):mix(k,keys[idx+1][i],t))
@@ -163,25 +186,58 @@ function atmosphereEngine(mesh){
      const sky=smooth((dy/len-horizon)*99+.5)
      const refl=pow(max(0,cosine-2*f*(nx*sx+ny*sy+nz*sz)/len),120)
      const pane=frac((x-g.p[0])*g.du[0]/g.u2+(z-g.p[2])*g.du[2]/g.u2)
-     const lamp=lights*(g.lit||y<5?.94:.025)
+     const lamp=lights*(y<5?(signature?1.12:.86):g.lit?.63:.025)
      const shade=.54+.22*noise(u*20,dy*28)+.08*sin(48*pane)
      const warmth=lamp*(.74+.14*sin(37*pane)+.14*noise(73*pane,1))
      const bright=clamp01(1-abs(frac(y/5.3)-.69)*30)
      r=(27+83*sky)*amb[0]*shade+warmth*(242+94*bright)+refl*253
      l=(51+102*sky)*amb[1]*shade+warmth*(162+74*bright)+refl*167
      b=(61+116*sky)*amb[2]*shade+warmth*(86+48*bright)+refl*76
-    }else if(g&&y>=0&&R>110&&ny<.6){
-     const strip=exp(-abs(y-5.25)*3.5)
-     const wall=g.group==='street'||g.group==='portals'||g.group==='canopy'
-     const u=wall?(x-17.734)*.513+(z+16.35)*.859:x+28
-     const step=wall?4.33:3.2,off=abs(frac((u-(wall?1.63:0))/step+.5)-.5)*step
-     const pool=exp(-off*off*2.2)*(exp(-abs(y-5.55)*.63)+exp(-abs(y-32.22)*1.2))
-     const val=lights*(pool*1.54+strip*(wall?1.42:.35))
-     r+=val*173;l+=val*101;b+=val*42
     }else if(asphalt){
      const wet=pow(sat(1-abs(dy/len)),5)*(.26+.49*lights)
      const streak=lights*max(0,noise(x*.56+z*.27,z*.06)-.44)*.74
      r+=wet*(hor[0]*.35+streak*215);l+=wet*(hor[1]*.38+streak*147);b+=wet*(hor[2]*.42+streak*71)
+    }
+    if(lights>0&&g&&!(m>0&&m<4)){
+     const u=(x-17.7339)*mesh.front+(z+16.35)*mesh.depth
+     const front=['street','wall1','canopy','portals','ramp'].includes(g.group)
+     let stone=0,entry=0,garden=0,parking=0
+     if(front&&R>100){
+      if(y>=5.3){
+       const edge=abs(frac((u-1.635)/4.33+.5)-.5)*4.33
+       const h=y-5.3
+       stone=(quiet?.29:signature?1.04:1.31)*wash(edge,h,.46,quiet?6:20)
+       stone+=(quiet?.16:signature?.68:.45)*exp(-abs(37.84-y)*1.28)
+       if(!quiet)stone+=.42*wash(edge,abs(37.84-y),.44,8)
+      }else{
+       entry=(signature?1.57:.85)*exp(-abs(y-5.04)*2.6)
+       const h=abs(y-2.15)
+       for(const pos of portals){
+        const off=abs(u-pos)
+        if(off<1.5)entry+=(quiet?.28:signature?1.75:.83)*wash(off,h,.15+.19*h,1.65)*smooth(h*6)
+       }
+       if(g.group==='ramp')entry+=(signature?1:.38)*(ny>.5?.44:1)
+       if(signature)entry+=.37*exp(-abs(u-10.18)*.46)
+      }
+     }else if(g.group==='wall0'&&R>100){
+      for(const pos of accents){
+       const off=abs(x+28.173-pos)
+       if(off<2.5)stone+=(quiet?.17:signature?.81:1.02)*wash(off,max(0,y),.58,quiet?5:17)
+      }
+     }
+     if(g.group==='diffuser')entry=signature?2.4:1.4
+     if(y<.04||m===4||g.group==='landscape'&&y<6){
+      if(street>0&&street<6)entry+=(signature?1:.43)*pool(u-10.18,street,5.2)
+      if(z< -16.4||x< -28){
+       for(const [px,pz] of mesh.garden)entry+=(signature?.84:.41)*pool(x-px,z-pz,2.6)
+       if(signature)for(const [px,pz] of mesh.plants)garden+=pool(x-px,z-pz,2.3)*max(0,1-y/6)
+       if(x> -2&&z< -16.4)parking=(signature?.63:.38)*(pool(x-3,z+21,6.8)+pool(x-12,z+21,6.8))
+      }
+     }
+     const gain=lights*ao*texture
+     r+=gain*(stone*163+entry*193+garden*(m===4?86:118)+parking*131)
+     l+=gain*(stone*119+entry*125+garden*(m===4?114:91)+parking*110)
+     b+=gain*(stone*77+entry*65+garden*32+parking*89)
     }
     const haze=smooth((d-100)/70)*.41
     r=mix(r,hor[0]*.7,haze);l=mix(l,hor[1]*.7,haze);b=mix(b,hor[2]*.7,haze)
@@ -203,6 +259,8 @@ function exteriorSource(){
 function installExterior(){
  const view=$('realView'),canvas=$('realCanvas'),ctx=canvas.getContext('2d'),wait=$('realWait')
  const range=$('lightRange'),play=$('lightPlay'),steps=[...$('lightSteps').children]
+ const choices=[...$('lightSchemes').children]
+ let scheme=1
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let worker,paint,current,next,refine,auto,playing=false,dir=1,angle=2.38,eye=5,zoom=1,phase=2
  const limit=(v,a,b)=>Math.min(b,Math.max(a,v))
@@ -247,10 +305,11 @@ function installExterior(){
   clearTimeout(auto);clearTimeout(refine)
   range.value=phase
   steps.forEach((b,i)=>b.setAttribute('aria-pressed',i===Math.round(phase)))
-  view.dataset.camera=[phase,angle,eye,zoom].map(v=>+v.toFixed(4)).join(',')
+  choices.forEach((b,i)=>b.setAttribute('aria-pressed',i===scheme))
+  view.dataset.camera=[phase,angle,eye,zoom,scheme].map(v=>+v.toFixed(4)).join(',')
   const W=view.clientWidth,H=view.clientHeight
   const scale=Math.min(devicePixelRatio||1,Math.sqrt((quick?(playing?183000:88000):1480000)/(W*H)))
-  next={angle,eye,zoom,phase,w:Math.max(1,Math.round(W*scale)),h:Math.max(1,Math.round(H*scale)),quick}
+  next={angle,eye,zoom,phase,scheme,w:Math.max(1,Math.round(W*scale)),h:Math.max(1,Math.round(H*scale)),quick}
   run()
   if(quick&&!playing)refine=setTimeout(()=>refresh(false),240)
  }
@@ -274,6 +333,7 @@ function installExterior(){
  view.oncancel=e=>{e.preventDefault();close()}
  $('realExit').onclick=close
  $('realBtn').onclick=open
+ choices.forEach((b,i)=>b.onclick=()=>{motion(false);scheme=i;refresh(false)})
  steps.forEach((b,i)=>b.onclick=()=>{motion(false);phase=i;refresh()})
  range.oninput=()=>{motion(false);phase=+range.value;refresh()}
  play.onclick=()=>{motion(!playing);if(phase===4)dir=-1;if(phase===0)dir=1;refresh()}
@@ -311,7 +371,8 @@ function installExterior(){
  if(/^#real(\/|$)/.test(location.hash)){
   const path=location.hash.slice(6).replaceAll('_',''),v=path.split(',').map(Number)
   if(path==='night')phase=4
-  else if(v.length===4&&v.every(Number.isFinite)){
+  else if((v.length===4||v.length===5)&&v.every(Number.isFinite)){
+   if([0,1,2].includes(v[4]))scheme=v[4]
    phase=limit(v[0],0,4);angle=v[1]%(2*Math.PI);eye=limit(v[2],1.65,48);zoom=limit(v[3],.67,3.8)
   }
   open()
