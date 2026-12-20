@@ -63,3 +63,31 @@ body:not(.touch) #stickPad{display:none;box-shadow:none}
 @media(max-width:530px){#info{bottom:186px;padding:0 11px}#views button{min-width:86px}#layerTitle strong{font-size:16px}#layerControls{gap:3px}}
 #loading{position:absolute;inset:40% 35%;background:#63786f26;clip-path:polygon(0 20%,60% 0,100% 15%,100% 90%,60% 100%,0 90%);pointer-events:none}
 @media(max-width:530px){#info{bottom:182px}#views{bottom:80px}}
+
+#dock [data-tab=realBtn]{color:#85511c;background:linear-gradient(105deg,#fff5de,#f6e4cc);font-weight:600}
+#dock [data-tab=realBtn]:hover{background:#f9d296}
+@media(max-width:530px){#dock button{padding:0 1.4vw;min-width:32px;font-size:clamp(10px,3.15vw,13px)}}
+#realView{margin:0;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border-radius:0;background:#142439;color:#fff;user-select:none;--glass:#10201fd9}
+#realView::backdrop{background:transparent}
+#realCanvas{width:100%;height:100%;cursor:grab;opacity:0;transition:opacity .55s;display:block!important}
+#realCanvas:active{cursor:grabbing}
+#realView.ready #realCanvas{opacity:1}
+.realHead{position:absolute;top:var(--pad);left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.realHead .identity{display:flex;align-items:center;pointer-events:none}
+#realExit,.realZoom,.realPanel,#realWait{background:var(--glass);box-shadow:0 4px 26px #09172729;border:1px solid #ffffff35;backdrop-filter:blur(18px);pointer-events:auto;border-radius:26px}
+#realExit{padding:0 19px;font-size:14px}
+#realView button:hover{background:#354848}
+.realZoom{position:absolute;right:var(--pad);top:50%;transform:translateY(-50%);font-size:21px}
+.realZoom button,#lightPlay{width:44px;padding:0}
+.realBase,#realWait{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#realWait{top:45%;padding:14px 20px;white-space:nowrap}
+.realBase{bottom:max(12px,env(safe-area-inset-bottom));width:min(450px,95%);pointer-events:none}
+.realHint{font-size:13px;text-shadow:0 1px 5px black,0 1px 12px #0009;margin-bottom:10px}
+.realPanel{padding:6px}
+#lightSteps,.lightRow{display:flex;align-items:center}
+#lightSteps button{flex:1;padding:0 4px;font-size:clamp(12px,3vw,14px);min-height:40px}
+#realView #lightSteps [aria-pressed=true]{background:#ffedcf;color:#382b1f}
+#lightRange{margin:0;flex:1;min-width:0;accent-color:#ffdfac;height:26px;cursor:pointer}
+.lightRow span{width:42px;font-size:21px}
+@media(max-height:650px){.realHint{display:none}.realHead{top:10px}.realBase{bottom:6px;width:min(550px,98%)}.realPanel{display:flex;padding:2px}#lightSteps{flex:3}.lightRow{flex:1}.lightRow span{display:none}#lightRange{margin-right:12px}}
+@media(max-width:540px){.realZoom{top:auto;bottom:155px;transform:none;display:flex}.realHead .identity{font-size:7px}}

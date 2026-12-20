@@ -16,6 +16,7 @@ setOffice(furnished)
 $('officeWalk').onclick=()=>{setOffice(!furnished);drawWalk()}
 // Persist the visible camera without creating a history entry per frame.
 function pathForView(){
+ if($('realView').open)return 'real/'+$('realView').dataset.camera
  const n=v=>Number(v.toFixed(4))
  if(walking)return 'walk/f'+(storey()+1)+'/'+[walker.x,walker.z,walker.heading,walker.tilt,walker.height].map(n).join(',')+'/'+Number(furnished)
  if(solarActive)return 'sun/'+[calendar.value,clock.value,north.value,n(yaw),n(pitch),n(zoom),n(offsetX),n(offsetY)].join(',')

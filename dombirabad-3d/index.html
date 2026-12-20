@@ -218,5 +218,18 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 </section>
 <link rel="stylesheet" href="ui.css">
 <button id="info" class="pill">О проекте · Связаться</button>
-<div id="dock" class="pill" role="navigation" aria-label="Режим"><button data-tab="sunset">Рендер</button><button data-tab="model">3D</button><button data-tab="walkBtn">Прогулка</button><button data-tab="openLayers">Этажи</button><button data-tab="solarBtn">Солнце</button></div>
-<script src="cards.js"></script><script src="geometry.js"></script><script src="mesh.js"></script><script src="render.js"></script><script src="uv.js"></script><script src="walk.js"></script><script src="office.js"></script><script src="gpu.js"></script><script src="solar.js"></script><script src="app.js"></script><script src="clock.js"></script><script src="wander.js"></script><script src="layers.js"></script><script src="ui.js"></script></html>
+<div id="dock" class="pill" role="navigation" aria-label="Режим"><button data-tab="sunset">Рендер</button><button data-tab="model">3D</button><button data-tab="realBtn">Реализм</button><button data-tab="walkBtn">Прогулка</button><button data-tab="openLayers">Этажи</button><button data-tab="solarBtn">Солнце</button></div>
+<button id="realBtn" hidden></button>
+<dialog id="realView" aria-label="Реализм · Экстерьер">
+ <canvas id="realCanvas" aria-label="Обзор здания на 360 градусов"></canvas>
+ <div class="realHead"><div class="identity" aria-label="Grand Astra"><span></span><span></span></div><button id="realExit">К макету　×</button></div>
+ <div id="realWait" role="status">Настраиваем свет…</div>
+ <div class="realZoom"><button aria-label="Приблизить">+</button><button aria-label="Исходный ракурс">↺</button><button aria-label="Отдалить">−</button></div>
+ <div class="realBase">
+ <div class="realHint">360°　·　Потяните для обзора</div>
+ <div class="realPanel">
+ <div id="lightSteps"><button>Утро</button><button>День</button><button>Закат</button><button>Сумерки</button><button>Ночь</button></div>
+ <div class="lightRow"><button id="lightPlay" aria-label="Смена времени суток">▶</button><input id="lightRange" aria-label="Сценическое освещение" type="range" min="0" max="4" step=".01" value="2"><span>☾</span></div>
+ </div></div>
+</dialog>
+<script src="cards.js"></script><script src="geometry.js"></script><script src="mesh.js"></script><script src="render.js"></script><script src="uv.js"></script><script src="walk.js"></script><script src="office.js"></script><script src="gpu.js"></script><script src="solar.js"></script><script src="app.js"></script><script src="clock.js"></script><script src="wander.js"></script><script src="layers.js"></script><script src="ui.js"></script><script src="atmosphere.js"></script></html>
