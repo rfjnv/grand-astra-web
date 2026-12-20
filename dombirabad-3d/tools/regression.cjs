@@ -1,5 +1,11 @@
 const fs=require('fs'),assert=require('node:assert/strict')
 eval(['geometry','mesh','render','uv','walk','solar','office','layers'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')+`
+// Orbit must never draw the walk-only backstop below the street.
+const baseIndex=faces.indexOf(siteBase)
+assert.equal(walkFaces[baseIndex][2],siteBase[2])
+assert(siteBase[2].every(p=>p[1]===-.39))
+assert([true,false].every(inside=>walkHidden(walkFaces[baseIndex][0],inside)))
+assert(walkFaces.slice(faces.length,floorStarts[0]).some(([g,c,p,m])=>m===6&&p.every(v=>v[1]===-3.7)))
 assert.equal(stone,'#f5ddc7')
 assert.equal(faces.filter(([g,c])=>g==='landscape'&&c===paintLine).length,11)
 assert.equal(items.filter(v=>v.glass).length,10)

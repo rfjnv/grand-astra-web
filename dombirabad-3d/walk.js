@@ -85,6 +85,10 @@ function walkCamera(w,h){
 }
 // Additional ground and distant massing belong to the walk only.
 const surroundings=[]
+// WebGL shares the first faces with the orbit view. Keep its textured site
+// at grade and put the basement backstop into the walk-only geometry.
+const siteBase=faces.find(([g,c])=>g==='landscape'&&c==='#d1ccbe')
+scenery(siteBase[1],...siteBase[2].map(([x,,z])=>[x,-3.7,z]))
 function scenery(color,...p){surroundings.push(['context',color,p,6])}
 for(const [l,r,b,t] of [[-200,200,-200,-16.35],[-200,200,16.35,200],[-200,-28.173,-16.35,16.35],[28.176,200,-16.35,16.35]])scenery('#b6b6a6',[l,-.43,b],[r,-.43,b],[r,-.43,t],[l,-.43,t])
 for(const [l,r,c] of [[0,1.8,'#d2cfc6'],[1.8,10.2,'#656666'],[10.2,11.7,'#d2cfc6']])scenery(c,street(-150,-.35,l),street(150,-.35,l),street(150,-.35,r),street(-150,-.35,r))
@@ -393,8 +397,8 @@ function clipDoor(item){
  return ['doorLeaves',color,p,m]
 }
 const wallGroups=/^(sideTrim|wall|portals|street|canopy|roof)/
-function walkHidden(g,inside){return g==='doorLeaves'||(inside&&wallGroups.test(g))}
-const walkFaces=faces.map(v=>v[1]==='#d1ccbe'&&v[0]==='landscape'?[v[0],v[1],v[2].map(([x,y,z])=>[x,-3.7,z]),v[3]]:clipDoor(v)).concat(surroundings)
+function walkHidden(g,inside){return g==='modelBase'||g==='doorLeaves'||(inside&&wallGroups.test(g))}
+const walkFaces=faces.map(v=>v===siteBase?['modelBase',v[1],v[2],v[3]]:clipDoor(v)).concat(surroundings)
 // The previous flight must be visible from the landing before entering the stairwell.
 function firstVisibleLevel(){return indoor()?Math.max(0,storey()):1}
 let walkPrimitives
