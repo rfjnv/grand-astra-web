@@ -47,7 +47,10 @@ function renderer(canvas){
  `)
  shader(gl.FRAGMENT_SHADER,`
  precision highp float;
- uniform sampler2D lightmap;
+ uniform sampler2D lightmap,mirrors;
+ uniform vec4 observer;
+ uniform vec2 viewport;
+ uniform vec3 clipPlane;
  uniform float glassAlpha;
  uniform float dayMode,ready,angle,elevation;
  varying vec3 world,coord,base;
@@ -61,12 +64,27 @@ function renderer(canvas){
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
  }
  void main(){
+  if(dot(clipPlane.xy,world.xz)<clipPlane.z)discard;
   float m=coord.z;
   if(m>4.5&&m<5.5){if(dayMode<.5)discard;m=0.;}
   vec3 c=base;
   if(m<3.5&&ready>.5)c=texture2D(lightmap,coord.xy).rgb;
   vec2 q=vec2(world.x+world.z*.78,world.y);
-  if(m>.5&&m<3.5&&dayMode<.5){
+  if(observer.w>.5&&m>.5&&m<2.5){
+   float side=floor(fract(m)*10.+.5);
+   vec3 n=side<.5?vec3(0.,0.,-1.):side<1.5?vec3(${edges[1].b},0.,${-edges[1].a}):vec3(-1.,0.,0.);
+   vec3 ray=normalize(world-observer.xyz);
+   vec3 dir=reflect(ray,n);
+   float sky=clamp(dir.y*1.23,0.,1.);
+   vec2 uv=dir.xz*(2.3/max(.15,dir.y+.23));
+   float cloud=.53*noise(uv)+.28*noise(uv*2.17)+.13*noise(uv*5.3)+.06*noise(uv*13.);
+   vec3 env=mix(vec3(.79,.86,.92),vec3(.34,.54,.76),sky);
+   env=mix(env,vec3(.96,.97,1.),.68*smoothstep(.46,.75,cloud)*smoothstep(.02,.25,sky));
+   vec2 coord2=clamp(gl_FragCoord.xy/viewport,vec2(.004),vec2(.996));
+   vec4 scene=texture2D(mirrors,vec2((side+coord2.x)/3.,coord2.y));
+   float fres=pow(max(0.,1.-abs(dot(n,ray))),4.);
+   c=vec3(.105,.137,.169)+(scene.rgb+env*(1.-scene.a))*((m>1.5?.36:.53)+.35*fres);
+  }else if(m>.5&&m<3.5&&dayMode<.5){
    float sheen=.026*(1.-abs(cos(angle)))+.012*elevation;
    if(m<1.5)c=vec3(.315,.363,.405)+sheen;
    else if(m<2.5)c=vec3(.246,.263,.277)+sheen;
@@ -104,7 +122,7 @@ function renderer(canvas){
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]))
  const data=[]
  let idx=-1,normalCount=0
- const batches=[[],[]], offsets=[]
+ const batches=[[],[]], offsets=[],doors=[]
  const ext=gl.getExtension('ANGLE_instanced_arrays')
  for(let [g,color,p,kind] of walkFaces){
   offsets.push(data.length/9)
@@ -114,8 +132,14 @@ function renderer(canvas){
    if(last&&last[0]+last[1]===start)last[1]+=size
    else batches[j].push([start,size])
   }
+  if(g==='frontGlass'){
+   const start=data.length/9,size=(p.length-2)*3,last=doors.at(-1)
+   if(last&&last[0]+last[1]===start)last[1]+=size
+   else doors.push([start,size])
+  }
   if(kind===6&&!normalCount)normalCount=data.length/9
   const [x,y,w,h]=maps[++idx]||[0,0,0,0]
+  if(kind===1||kind===2)kind+=glassSide(g)*.1
   let rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
   for(let j=2;j<p.length;j++)for(let t of [0,j-1,j]){
    const u=x+.5+((t===1||(t===2&&p.length===4))?w-1:0),v=y+.5+(t>1?h-1:0)
@@ -177,13 +201,56 @@ function renderer(canvas){
   ext.vertexAttribDivisorANGLE(a,0);gl.disableVertexAttribArray(a);gl.uniform1f(officeMode,0)
  }
  const matrix=gl.getUniformLocation(program,'camera')
+ // Mirror only site geometry. Copy a small view per elevation before the main pass.
+ const mirrorTex=gl.createTexture(),clip=gl.getUniformLocation(program,'clipPlane')
+ const eye=gl.getUniformLocation(program,'observer')
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mirrorTex)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ for(const wrap of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,wrap,gl.CLAMP_TO_EDGE)
+ gl.uniform1i(gl.getUniformLocation(program,'mirrors'),1)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,3,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ gl.activeTexture(gl.TEXTURE0)
+ let oldW=0,oldH=0
+ const siteStart=offsets[walkFaces.findIndex(([g])=>g==='modelBase')+1]
+ function mirrors(w,h,project){
+  const scale=Math.min(.55,510/Math.max(w,h)),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale))
+  gl.activeTexture(gl.TEXTURE1)
+  if(W!==oldW||H!==oldH){
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W*3,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+   oldW=W;oldH=H
+  }
+  gl.viewport(0,0,W,H)
+  const rows=[0,1,2,3].map(i=>[0,4,8,12].map(j=>project.mat[i+j]))
+  glassPlanes.forEach((plane,i)=>{
+   if(!facingGlass(plane))return
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   gl.uniform3fv(clip,plane)
+   const m=reflectedRows(rows,plane)
+   gl.uniformMatrix4fv(matrix,false,[0,1,2,3].flatMap(j=>m.map(row=>row[j])))
+   const end=offsets[floorStarts[0]]
+   if(ext){
+    gl.drawArrays(gl.TRIANGLES,siteStart,firstTree-siteStart)
+    gl.drawArrays(gl.TRIANGLES,endTree,end-endTree)
+   }else gl.drawArrays(gl.TRIANGLES,siteStart,end-siteStart)
+   groveDraw()
+   gl.copyTexSubImage2D(gl.TEXTURE_2D,0,i*W,0,0,0,W,H)
+  })
+  gl.activeTexture(gl.TEXTURE0)
+  gl.uniform3f(clip,0,0,0)
+  gl.uniform2f(gl.getUniformLocation(program,'viewport'),w,h)
+  gl.uniform4f(eye,walker.x,walker.height,walker.z,1)
+ }
  return (w,h,project)=>{
   selectAtlas()
   gl.uniform1f(gl.getUniformLocation(program,'angle'),walking?-walker.heading:yaw)
   gl.uniform1f(gl.getUniformLocation(program,'elevation'),walking?walker.tilt:pitch)
   gl.uniform1f(gl.getUniformLocation(program,'dayMode'),daylight?1:0)
+  gl.uniform4f(eye,0,0,0,0)
+  if(walking&&!indoor())mirrors(w,h,project)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(!indoor()||walker.height>=0)for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
+   if(!indoor()&&showFrontGlass())for(const [start,count] of doors)gl.drawArrays(gl.TRIANGLES,start,count)
    const begin=offsets[floorStarts[firstVisibleLevel()]]
    const end=offsets[floorStarts[i+2]]??offsets.at(-1)
    gl.drawArrays(gl.TRIANGLES,begin,end-begin)

@@ -6,6 +6,19 @@ assert.equal(walkFaces[baseIndex][2],siteBase[2])
 assert(siteBase[2].every(p=>p[1]===-.39))
 assert([true,false].every(inside=>walkHidden(walkFaces[baseIndex][0],inside)))
 assert(walkFaces.slice(faces.length,floorStarts[0]).some(([g,c,p,m])=>m===6&&p.every(v=>v[1]===-3.7)))
+// A reflected camera must preserve points on the pane and invert twice.
+for(const plane of glassPlanes){
+ const [a,b,d]=plane,unit=[[1,0,0,0],[0,1,0,0],[0,0,1,0]]
+ const reflected=reflectedRows(unit,plane)
+ const onGlass=[a*d-b,2,b*d+a,1]
+ reflected.forEach((row,i)=>assert(Math.abs(row.reduce((s,x,j)=>s+x*onGlass[j],0)-onGlass[i])<1e-7))
+ reflectedRows(reflected,plane).forEach((row,i)=>row.forEach((x,j)=>assert(Math.abs(x-unit[i][j])<1e-7)))
+}
+for(const distance of [1,5]){
+ const [x,,z]=street(10.18,0,distance)
+ Object.assign(walker,{x,z})
+ assert.equal(showFrontGlass(),distance>1.8)
+}
 assert.equal(stone,'#f5ddc7')
 assert.equal(faces.filter(([g,c])=>g==='landscape'&&c===paintLine).length,11)
 assert.equal(items.filter(v=>v.glass).length,10)

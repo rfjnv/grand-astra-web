@@ -374,8 +374,13 @@ function construct(){
 construct()
 // Cut the door opening only for the pedestrian renderer. Keep the original atlas indices.
 const sideDoor=17.575+F[0][0]
+function showFrontGlass(){
+ const [x,,z]=street(10.18,0,0)
+ return Math.hypot(walker.x-x,walker.z-z)>1.8
+}
 function clipDoor(item){
  const [g,color,p,m]=item
+ if(g==='doorLeaves')return ['frontGlass',color,p,m]
  if(g!=='wall0'||p.every(q=>q[1]>=2.4)||p.every(q=>q[0]<=sideDoor-.69)||p.every(q=>q[0]>=sideDoor+.69))return item
  let poly=p
  for(let [axis,edge,sign] of [[0,sideDoor-.69,1],[0,sideDoor+.69,-1],[1,2.4,-1]]){
@@ -397,24 +402,51 @@ function clipDoor(item){
  return ['doorLeaves',color,p,m]
 }
 const wallGroups=/^(sideTrim|wall|portals|street|canopy|roof)/
-function walkHidden(g,inside){return g==='modelBase'||g==='doorLeaves'||(inside&&wallGroups.test(g))}
+function walkHidden(g,inside){return g==='modelBase'||g==='frontGlass'||g==='doorLeaves'||(inside&&wallGroups.test(g))}
 const walkFaces=faces.map(v=>v===siteBase?['modelBase',v[1],v[2],v[3]]:clipDoor(v)).concat(surroundings)
 // The previous flight must be visible from the landing before entering the stairwell.
 function firstVisibleLevel(){return indoor()?Math.max(0,storey()):1}
 let walkPrimitives
-function walkRaster(w,h,{rows:[R,U,D],f,near}){
+// Reflection planes follow the three glazed elevations, including the angled frontage.
+const glassPlanes=[0,1,6].map(i=>{
+ const {a,b}=edges[i], [x,z]=F[i]
+ return [b,-a,b*x-a*z+.06]
+})
+function reflectedRows(rows,[nx,nz,d]){
+ return rows.map(([x,y,z,w])=>{
+  const k=2*(x*nx+z*nz)
+  return [x-k*nx,y,z-k*nz,w+k*d]
+ })
+}
+function facingGlass([nx,nz,d]){
+ return nx*walker.x+nz*walker.z>d
+}
+function glassSide(group){
+ return group==='wall0'?0:group==='wall6'?2:1
+}
+function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
+ const within=indoor(),level=storey(),index=level+1
+ const doors=!within&&!mirror&&showFrontGlass()
+ const scale=.32,rw=Math.ceil(w*scale),rh=Math.ceil(h*scale)
+ const reflections=mirror||within?null:glassPlanes.map(plane=>facingGlass(plane)?
+  walkRaster(rw,rh,{rows:reflectedRows([R,U,D],plane),f:f*scale,near},plane):null)
  const pix=new Uint8ClampedArray(w*h*4),depth=new Float32Array(w*h)
  if(!walkPrimitives)walkPrimitives=walkFaces.map(([,color,p,m],i)=>{
   const [x,y,W,H]=maps[i]||[0,0,0,0]
   return {v:p.map(([a,b,c],j)=>[a,b,c,x+.5+((j===1||j===2&&p.length===4)?W-1:0),y+.5+(j>1?H-1:0)]),m,rgb:parseInt(color.slice(1),16),has:W>0}
  })
- const within=indoor(),level=storey(),index=level+1
  const office=within&&level>0&&typeof furnished!=='undefined'&&furnished?officeCPU(level):[]
  const lower=floorStarts[firstVisibleLevel()],upper=floorStarts[index+2]??walkPrimitives.length
  for(let n=0;n<walkPrimitives.length+office.length;n++){
   if(n<floorStarts[0]&&within&&walker.height<0)continue
-  if(n<walkPrimitives.length&&(walkHidden(walkFaces[n][0],within)||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
+  if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],within)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   const {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
+  if(mirror){
+   if(n>=floorStarts[0])break
+   const group=walkFaces[n][0]
+   if(group!=='landscape'&&group!=='context'&&group!=='vehicles')continue
+   if(v.every(p=>p[0]*mirror[0]+p[2]*mirror[1]<=mirror[2]))continue
+  }
   if(m===5&&!daylight)continue
   const poly=[]
   let prev=v[v.length-1],last=prev[0]*D[0]+prev[1]*D[1]+prev[2]*D[2]+D[3]
@@ -433,6 +465,8 @@ function walkRaster(w,h,{rows:[R,U,D],f,near}){
    return [w*.5+f*q*(x*R[0]+z*R[2]+R[3]),h*.5-f*q*(x*U[0]+y*U[1]+z*U[2]+U[3]),q,u*q,v*q]
   })
   const glass=m>0&&m<4&&!daylight
+  const side=glass&&reflections?glassSide(walkFaces[n][0]):-1
+  const reflected=reflections?.[side]
   const color=glass?[0,0x515e69,0x404447,0xa7b9bd][m]:rgb
   for(let i=2;i<a.length;i++){
    let [x,y,z,u,v]=a[0],[X,Y,Z,S,T]=a[i-1],[J,K,L,A,B]=a[i]
@@ -448,7 +482,21 @@ function walkRaster(w,h,{rows:[R,U,D],f,near}){
     let idx=j*w+k
     if(d<depth[idx])continue
     depth[idx]=d;idx*=4
-    if(has&&baked&&!glass){
+    if(reflected){
+     const a=(k-w*.5)/f,b=(h*.5-j)/f,len=Math.sqrt(1+a*a+b*b)
+     const [nx,nz]=glassPlanes[side]
+     const dx=(D[0]+a*R[0]+b*U[0])/len,dz=(D[2]+a*R[2]+b*U[2])/len
+     const y=(D[1]+b*U[1])/len,inc=dx*nx+dz*nz
+     const rx=dx-2*inc*nx,rz=dz-2*inc*nz
+     const sky=clampWalk(y*1.23,0,1),u=rx/Math.max(.15,y+.23),v=rz/Math.max(.15,y+.23)
+     const cloud=y>.04?Math.max(0,Math.sin(u*4+Math.cos(v*5))+Math.cos(v*7+u)+.35*Math.sin(v*17+u*19)-.55)*32*sky:0
+     const pos=4*(Math.floor(j*scale)*rw+Math.floor(k*scale))
+     const mix=(m===2?.36:.53)+.35*(1-Math.abs(inc))**4
+     const roof=reflected[pos+3]===0
+     pix[idx]=27+(roof?202-115*sky+cloud:reflected[pos])*mix
+     pix[idx+1]=35+(roof?220-81*sky+cloud:reflected[pos+1])*mix
+     pix[idx+2]=43+(roof?233-40*sky+cloud:reflected[pos+2])*mix
+    }else if(has&&baked&&!glass){
      const p=4*(2048*Math.floor((v+g*T+e*B)/d)+Math.floor((u+g*S+e*A)/d))
      pix[idx]=baked[p];pix[idx+1]=baked[p+1];pix[idx+2]=baked[p+2]
     }else{pix[idx]=color>>16;pix[idx+1]=(color>>8)&255;pix[idx+2]=color&255}
