@@ -294,8 +294,10 @@ function construct(){
     cube(X+.06,X+.075,-8.91,-8.41,y+2.39,y+2.58,rim,rim)
     cube(X+.076,X+.09,-8.8,-8.52,y+2.46,y+2.5,'#cca455','#d4ae6b')
    }else{
-    cube(x,X,z,Z,y,y+H,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
-    cube(x-.008,X+.008,z-.008,Z+.008,y,y+.115,'#a39784','#938d80')
+    // Keep the perimeter column finish and skirting behind the exterior skin.
+    const back=f>=0&&k==='col'?Math.max(z,F[0][1]+.05):z
+    cube(x,X,back,Z,y,y+H,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
+    cube(x-.008,X+.008,back-.008,Z+.008,y,y+.115,'#a39784','#938d80')
    }
   }
   for(const [x,z] of plan.fixtures){
@@ -372,38 +374,22 @@ function construct(){
  }
 }
 construct()
-// Cut the door opening only for the pedestrian renderer. Keep the original atlas indices.
+// Keep the complete wall and its atlas. Only mask the doorway at close range.
 const sideDoor=17.575+F[0][0]
 function showFrontGlass(){
  const [x,,z]=street(10.18,0,0)
  return Math.hypot(walker.x-x,walker.z-z)>1.8
 }
-function clipDoor(item){
- const [g,color,p,m]=item
- if(g==='doorLeaves')return ['frontGlass',color,p,m]
- if(g!=='wall0'||p.every(q=>q[1]>=2.4)||p.every(q=>q[0]<=sideDoor-.69)||p.every(q=>q[0]>=sideDoor+.69))return item
- let poly=p
- for(let [axis,edge,sign] of [[0,sideDoor-.69,1],[0,sideDoor+.69,-1],[1,2.4,-1]]){
-  if(!poly.length)break
-  const rest=[],keep=[]
-  let prev=poly.at(-1)
-  for(let next of poly){
-   const a=(prev[axis]-edge)*sign,b=(next[axis]-edge)*sign
-   if((a>=0)!=(b>=0)){
-    const pos=prev.map((v,i)=>v+(next[i]-v)*a/(a-b))
-    keep.push(pos);rest.push(pos)
-   }
-   ;(b>=0?keep:rest).push(next)
-   prev=next
-  }
-  if(rest.length>2)surroundings.push(['sideTrim',color,rest,6])
-  poly=keep
- }
- return ['doorLeaves',color,p,m]
+function openSideDoor(){
+ return Math.hypot(walker.x-sideDoor,walker.z-F[0][1])<1.8
 }
-const wallGroups=/^(sideTrim|wall|portals|street|canopy|roof)/
-function walkHidden(g,inside){return g==='modelBase'||g==='frontGlass'||g==='doorLeaves'||(inside&&wallGroups.test(g))}
-const walkFaces=faces.map(v=>v===siteBase?['modelBase',v[1],v[2],v[3]]:clipDoor(v)).concat(surroundings)
+const wallGroups=/^(wall|portals|street|canopy|roof)/
+function walkHidden(g,inside){return g==='modelBase'||g==='frontGlass'||(inside&&wallGroups.test(g))}
+const walkFaces=faces.map(v=>{
+ if(v===siteBase)return ['modelBase',v[1],v[2],v[3]]
+ if(v[0]==='doorLeaves')return ['frontGlass',v[1],v[2],v[3]]
+ return v
+}).concat(surroundings)
 // The previous flight must be visible from the landing before entering the stairwell.
 function firstVisibleLevel(){return indoor()?Math.max(0,storey()):1}
 let walkPrimitives
@@ -426,6 +412,7 @@ function glassSide(group){
 }
 function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
  const within=indoor(),level=storey(),index=level+1
+ const sideOpen=!within&&!mirror&&openSideDoor()
  const doors=!within&&!mirror&&showFrontGlass()
  const scale=.32,rw=Math.ceil(w*scale),rh=Math.ceil(h*scale)
  const reflections=mirror||within?null:glassPlanes.map(plane=>facingGlass(plane)?
@@ -464,6 +451,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
    const q=1/(x*D[0]+y*D[1]+z*D[2]+D[3])
    return [w*.5+f*q*(x*R[0]+z*R[2]+R[3]),h*.5-f*q*(x*U[0]+y*U[1]+z*U[2]+U[3]),q,u*q,v*q]
   })
+  const maskDoor=sideOpen&&walkFaces[n][0]==='wall0'
   const glass=m>0&&m<4&&!daylight
   const side=glass&&reflections?glassSide(walkFaces[n][0]):-1
   const reflected=reflections?.[side]
@@ -481,6 +469,11 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
     const d=z+g*Z+e*L
     let idx=j*w+k
     if(d<depth[idx])continue
+    if(maskDoor){
+     const a=(k-w*.5)/f,b=(h*.5-j)/f
+     const y=walker.height+(D[1]+b*U[1])/d
+     if(y>=0&&y<2.4&&Math.abs(walker.x+(D[0]+a*R[0]+b*U[0])/d-sideDoor)<.69)continue
+    }
     depth[idx]=d;idx*=4
     if(reflected){
      const a=(k-w*.5)/f,b=(h*.5-j)/f,len=Math.sqrt(1+a*a+b*b)

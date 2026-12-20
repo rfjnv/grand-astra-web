@@ -65,6 +65,7 @@ function renderer(canvas){
  }
  void main(){
   if(dot(clipPlane.xy,world.xz)<clipPlane.z)discard;
+  if(observer.w>1.5&&abs(world.x-(${sideDoor}))<.69&&abs(world.z+16.35)<.27&&world.y>=0.&&world.y<2.4)discard;
   float m=coord.z;
   if(m>4.5&&m<5.5){if(dayMode<.5)discard;m=0.;}
   vec3 c=base;
@@ -239,7 +240,7 @@ function renderer(canvas){
   gl.activeTexture(gl.TEXTURE0)
   gl.uniform3f(clip,0,0,0)
   gl.uniform2f(gl.getUniformLocation(program,'viewport'),w,h)
-  gl.uniform4f(eye,walker.x,walker.height,walker.z,1)
+  gl.uniform4f(eye,walker.x,walker.height,walker.z,openSideDoor()?2:1)
  }
  return (w,h,project)=>{
   selectAtlas()

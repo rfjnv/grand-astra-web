@@ -6,6 +6,14 @@ assert.equal(walkFaces[baseIndex][2],siteBase[2])
 assert(siteBase[2].every(p=>p[1]===-.39))
 assert([true,false].every(inside=>walkHidden(walkFaces[baseIndex][0],inside)))
 assert(walkFaces.slice(faces.length,floorStarts[0]).some(([g,c,p,m])=>m===6&&p.every(v=>v[1]===-3.7)))
+// The side entrance must not remove the textured wall above its opening.
+const sideWall=faces.findIndex(([g,,p])=>g==='wall0'&&p.some(q=>q[1]===0)&&p.some(q=>q[1]>37))
+assert(sideWall>=0&&walkFaces[sideWall]===faces[sideWall])
+assert(!walkHidden(walkFaces[sideWall][0],false))
+Object.assign(walker,{x:10.1768,z:-24.3067})
+assert(!openSideDoor())
+Object.assign(walker,{x:sideDoor,z:-17})
+assert(openSideDoor())
 // A reflected camera must preserve points on the pane and invert twice.
 for(const plane of glassPlanes){
  const [a,b,d]=plane,unit=[[1,0,0,0],[0,1,0,0],[0,0,1,0]]
