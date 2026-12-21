@@ -300,6 +300,7 @@ function panels(poly,holes,h,c,emit=scenery){
     seal(l+.1,top),seal(r-.1,top),seal(r-.1,2.22),seal(l+.1,2.22)
    ],6])
 }
+const linerIndex=faces.length+surroundings.findIndex(([group])=>group==='gateLiner')
 const floorStarts=[]
 function construct(){
  const wall='#e1ded5',rim='#293439',base='#afa99d'
@@ -313,19 +314,31 @@ function construct(){
   floorStarts.push(faces.length+surroundings.length)
   const y=datum(f),H=f===-1?3:5,plan=floors[f]
   const holes=f<0||f===7?[]:cores.slice(0,f===0?2:3)
-  for(let h of [y,y-.3]){
+  const underside=y-.3
+  for(let h of [y,underside]){
    const c=h===y?(f<0?'#a0a3a1':'#c7c3b9'):'#eeeae1'
    if(f===0){
-    panels([...F.slice(0,2),[25.02,-4.15],[12.53,-4.15],[12.53,2.052],...F.slice(4)],holes,h,c)
-
+    // Match the opening to both ramp walls, including the narrow return at the rear.
+    const {foot,left,right}=descent
+    const at=z=>[F[1][0]+(z-F[1][1])*edges[1].a/edges[1].b,z]
+    panels([...F.slice(0,2),at(left),[foot,left],[foot,right],at(right),...F.slice(2)],holes,h,c)
+    if(h===0)scenery('#bab5ab',[foot,underside,left],[foot,0,left],[foot,0,right],[foot,underside,right])
    }else panels(f<0?basement:F,holes,h,c)
   }
-  if(f===-1)panels(basement.slice(0,4).concat([[17.68,-16.35],[-28.173,-16.35],[-28.173,16.35],[-35.66,16.35],[-35.66,-16.55],[-41.98,-16.55]]),[],-.30,'#eeeae1')
+  if(f===-1){
+   // The extension runs under the garden. Step its soffit below the paving only here.
+   const join=[F[1],F[0],[F[0][0],16.35]]
+   panels([...basement.slice(0,4),...join,...basement.slice(8)],[],-.47,'#eeeae1')
+   for(let j=1;j<join.length;j++){
+    const [x,z]=join[j-1],[X,Z]=join[j]
+    scenery('#bab5ab',[x,-.47,z],[X,-.47,Z],[X,-.3,Z],[x,-.3,z])
+   }
+  }
   if(f===7)break
   // Close the exposed slab edges around each stair opening.
   for(const {x,X,z,toe} of holes){
-   for(const u of [x,X])scenery('#b9b5ae',[u,y-.3,z],[u,y,z],[u,y,toe],[u,y-.3,toe])
-   for(const v of [z,toe])scenery('#b9b5ae',[x,y-.3,v],[X,y-.3,v],[X,y,v],[x,y,v])
+   for(const u of [x,X])scenery('#b9b5ae',[u,underside,z],[u,y,z],[u,y,toe],[u,underside,toe])
+   for(const v of [z,toe])scenery('#b9b5ae',[x,underside,v],[X,underside,v],[X,y,v],[x,y,v])
   }
   for(let b of plan.walls){
    const {x,X,z,Z,k}=b
@@ -344,8 +357,12 @@ function construct(){
     // Keep the perimeter column finish and skirting behind the exterior skin.
     const back=f>=0&&k==='col'?Math.max(z,F[0][1]+.05):z
     // Clip interior finishes to the ramp lining without moving structural axes.
-    const front=f<=0&&x>=descent.foot-.21&&Math.abs(Z-descent.left)<.3&&z<descent.left?descent.left-.012:Z
-    cube(x,X,back,front,y,y+H,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
+    const rearLimit=X>F[3][0]?F[3][1]+(X-F[3][0])*edges[2].b/edges[2].a:F[3][1]
+    const limit=k==='col'&&X>F[4][0]?rearLimit-.045:Z
+    const front=f<=0&&x>=descent.foot-.21&&Math.abs(Z-descent.left)<.3&&z<descent.left?descent.left-.012:Math.min(limit,Z)
+    if(front<=back)continue
+    const cap=f<0&&(back<F[0][1]||x<F[0][0])?-.47:y+H
+    cube(x,X,back,front,y,cap,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
     cube(x-.008,X+.008,back-.008,front+.008,y,y+.115,'#a39784','#938d80')
    }
   }
@@ -365,7 +382,7 @@ function construct(){
     const band=(bottom,top,color)=>scenery(color,[x,bottom,z],[X,bottom,Z],[X,top,Z],[x,top,z])
     band(y,y+1,finish)
     band(y+1,y+1.16,'#52716b')
-    band(y+1.16,-.3,finish)
+    band(y+1.16,i<=2||i>=8?-.47:-.3,finish)
    })
    // Ramp and flat apron meet the skew facade at the gate.
    const {foot,head,left,right,street:top}=descent
@@ -379,11 +396,11 @@ function construct(){
     const side=z===left?1:-1
     for(const [a,b] of [[foot,head],[head,end(z)]]){
      scenery('#d2d0c7',[a,y,z],[b,y,z],[b,5,z],[a,5,z])
-     const k=z+side*.015
-     scenery('#716e66',point(a,k),point(b,k),point(b,k,.18),point(a,k,.18))
-     scenery('#b38a46',point(a,k,.77),point(b,k,.77),point(b,k,.85),point(a,k,.85))
+     const k=z+side*.015,stop=b===head?b:end(k)-.04
+     scenery('#716e66',point(a,k),point(stop,k),point(stop,k,.18),point(a,k,.18))
+     scenery('#b38a46',point(a,k,.77),point(stop,k,.77),point(stop,k,.85),point(a,k,.85))
      const v=z+side*.28
-     scenery('#f5ebc9',point(a,v,.008),point(b,v,.008),point(b,v+side*.09,.008),point(a,v+side*.09,.008))
+     scenery('#f5ebc9',point(a,v,.008),point(b===head?b:end(v)-.04,v,.008),point(b===head?b:end(v+side*.09)-.04,v+side*.09,.008),point(a,v+side*.09,.008))
     }
    }
    for(let x=foot+.45;x<head;x+=.55)
@@ -411,7 +428,13 @@ function construct(){
   if(f>=0)for(let i=0;i<7;i++){
    const {L,P}=edges[i]
    const depth=i===1?-.55:-.18
-   function rect(l,r,b,t,c,d=depth){scenery(c,P(l,y+b,d),P(r,y+b,d),P(r,y+t,d),P(l,y+t,d))}
+   function rect(l,r,b,t,c,d=depth){
+    // Mitre the two inside finishes at the acute corner beside the shutter.
+    const a=edges[1],q=edges[2],dot=a.a*q.a+a.b*q.b,cross=a.a*q.b-a.b*q.a
+    if(i===1&&r===L)r-=(d*dot+.18+depth-d)/cross
+    if(i===2&&l===0)l=(d*dot+.55+depth-d)/cross
+    scenery(c,P(l,y+b,d),P(r,y+b,d),P(r,y+t,d),P(l,y+t,d))
+   }
    let end=0
    function opening(l,r,b,t,door=false){
     if(!door)windowSpans[f].push([i,l,r])
@@ -526,7 +549,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
  const lift=gateLift(),outsideVisible=seeStreet()
  const lower=floorStarts[firstVisibleLevel()],upper=floorStarts[index+2]??walkPrimitives.length
  for(let n=0;n<walkPrimitives.length+office.length;n++){
-  if(n<floorStarts[0]&&!outsideVisible)continue
+  if(n<floorStarts[0]&&!outsideVisible&&walkFaces[n][0]!=='gateLiner')continue
   if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],interior)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   let {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
   if(lift&&(n>=rollingGate.start&&n<rollingGate.end||walkFaces[n]?.[0]==='gateLiner')){

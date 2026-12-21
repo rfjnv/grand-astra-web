@@ -69,8 +69,8 @@ function facade(i){
     rect(A,B,floor,floor+.08,edge+.002,'#b6a28e')
     for(let y of [1.21,2.66,4.04]){
      rect(A,B,y,y+.024,edge+.005,joint);rect(a,b,y,y+.024,.034,joint)
-     const u=a===outerL?b:a
-     face(joint,P(u,y,edge),P(u,y+.024,edge),P(u,y+.024,back),P(u,y,back))
+     const u=inner+(a===outerL?.002:-.002)
+     face(joint,P(u,y,edge),P(u,y+.024,edge),P(u,y+.024,.034),P(u,y,.034))
     }
     
     rect(A,A+.018,floor,h,edge+.006,'#c8ab91')

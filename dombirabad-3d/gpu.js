@@ -76,7 +76,7 @@ function renderer(canvas){
   if(m<3.5&&ready>.5)c=texture2D(lightmap,coord.xy).rgb;
   vec2 q=vec2(world.x+world.z*.78,world.y);
   if(observer.w>.5&&m>.5&&m<2.5){
-   float side=floor(fract(m)*10.+.5);
+   float side=floor((m-floor(m+.5))*10.+.5);
    vec3 n=side<.5?vec3(0.,0.,-1.):side<1.5?vec3(${edges[1].b},0.,${-edges[1].a}):vec3(-1.,0.,0.);
    vec3 ray=normalize(world-observer.xyz);
    vec3 dir=reflect(ray,n);
@@ -264,7 +264,9 @@ function renderer(canvas){
   gl.uniform1f(gateRise,walking?gateLift():0)
   if(walking&&!indoor())mirrors(w,h,project)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(seeStreet())for(const [first,num] of batches[Number(hideFacade())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
+  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(seeStreet())for(const [first,num] of batches[Number(hideFacade())])gl.drawArrays(gl.TRIANGLES,first,num);
+   else gl.drawArrays(gl.TRIANGLES,offsets[linerIndex],offsets[linerIndex+1]-offsets[linerIndex])
+   const f=storey(),i=f+1
    if(!hideFacade()&&showFrontGlass())for(const [start,count] of doors)gl.drawArrays(gl.TRIANGLES,start,count)
    const begin=offsets[floorStarts[firstVisibleLevel()]]
    const end=offsets[floorStarts[i+2]]??offsets.at(-1)
