@@ -42,7 +42,7 @@ function renderer(canvas){
  world=origin+corner.xyz*dims;world.y+=officeMode;
  coord=vec3(0.,0.,8.);base=tint*corner.w;
  }
- if(uvw.z<-.5){coord.z=0.;world.y=min(2.22,pos.y+gateRise);}
+ if(uvw.z<-.5){coord.z=uvw.z< -1.5?10.:0.;world.y=min(2.22,pos.y+gateRise);}
  if(officeMode<0.)world=pos*origin.z+vec3(origin.x,0.,origin.y);
  gl_Position=camera*vec4(world,1.);}
  `)
@@ -52,7 +52,7 @@ function renderer(canvas){
  uniform vec4 observer;
  uniform vec2 viewport;
  uniform vec3 clipPlane;
- uniform float glassAlpha;
+ uniform float glassAlpha,gateRise;
  uniform float dayMode,ready,angle,elevation;
  varying vec3 world,coord,base;
  float hash(vec2 p){
@@ -111,10 +111,11 @@ function renderer(canvas){
    // Below grade the wall grain needs a vertical texture coordinate too.
    bool wall=m>8.5;
    vec2 st=wall?q:world.y<-.21?world.xz:q;
+   if(m>9.5)c*=.78+.22*smoothstep(.0,.035,fract((world.y-gateRise+.245)/.273));
    float grain=hash(floor(st*133.))-.5;
    c+=grain*(wall?.014:world.y<-.21?.064:.031)+.024*(noise(st*1.4)-.5);
    if(!wall&&world.y<-.21&&base.g>base.r)c*=.85+.25*noise(st*4.);
-   if(world.y<.25&&world.y>-.21)c*=.87+.13*smoothstep(-.21,.25,world.y);
+   if(!wall&&world.y<.25&&world.y>-.21)c*=.87+.13*smoothstep(-.21,.25,world.y);
   }
   gl_FragColor=vec4(c,glassAlpha>0.?glassAlpha:1.);
  }`)
@@ -142,10 +143,12 @@ function renderer(canvas){
    else doors.push([start,size])
   }
   if(kind===6&&!normalCount)normalCount=data.length/9
-  if(kind===6&&p.every(q=>q[1]<0)&&p.some(q=>q[1]!==p[0][1])&&
-     (p.every(q=>q[0]===p[0][0])||p.every(q=>q[2]===p[0][2])||color==='#52716b'))kind=9
+  // Classify by orientation, not by height: a ramp wall straddles street level.
+  if(kind===6&&p.some(q=>q[1]!==p[0][1])&&
+     p.some((q,j)=>p.some((v,k)=>j!==k&&v[0]===q[0]&&v[2]===q[2]&&v[1]!==q[1])))kind=9
   const [x,y,w,h]=maps[++idx]||[0,0,0,0]
   if(g==='shutter')kind=-1
+  if(g==='gateLiner')kind=-2
   if(kind===1||kind===2)kind+=glassSide(g)*.1
   let rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
   for(let j=2;j<p.length;j++)for(let t of [0,j-1,j]){

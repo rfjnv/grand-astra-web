@@ -51,7 +51,7 @@ function gateLift(){
  if(storey()>0)return 0
  const d=Math.hypot(walker.x-gateX,walker.z-gateZ)
  const t=clampWalk((7-d)/4,0,1)
- return 2.49*t*t*(3-2*t)
+ return 2.54*t*t*(3-2*t)
 }
 // Keep the exterior portal visible on both sides of the gate plane.
 function hideFacade(){return indoor()&&!onDescent()&&storey()!==-1}
@@ -292,6 +292,14 @@ function panels(poly,holes,h,c,emit=scenery){
   }
  }
 }
+{
+   const [l,r]=portals[2],top=descent.street
+   // A single moving liner overlaps both guides and seals the joints between slats.
+   const seal=(u,h)=>street(u,h,-.56)
+   surroundings.push(['gateLiner','#323336',[
+    seal(l+.1,top),seal(r-.1,top),seal(r-.1,2.22),seal(l+.1,2.22)
+   ],6])
+}
 const floorStarts=[]
 function construct(){
  const wall='#e1ded5',rim='#293439',base='#afa99d'
@@ -384,11 +392,13 @@ function construct(){
     cube(x-.06,x+.06,-2.72,-.42,4.88,4.98,'#fff6db','#eae4cf')
    }
    // Close the lining against the sloped frontage and both shutter tracks.
-   const [l,r]=portals[2],back=-.54
+   const [l,r]=portals[2],back=-.64
    const along=z=>(z-F[1][1]+edges[1].a*back)/edges[1].b
    const a=along(left),b=along(right)
    const lining=(u,v,h,H)=>scenery('#ccc8bf',street(u,h,back),street(v,h,back),street(v,H,back),street(u,H,back))
    lining(a,b,2.22,5)
+   for(const [u,v] of [[l+.14,l+.21],[r-.21,r-.14]])
+    scenery('#393737',street(u,top,back),street(v,top,back),street(v,2.22,back),street(u,2.22,back))
    lining(a,l+.14,top,2.22)
    lining(r-.14,b,top,2.22)
    for(const u of [l+.14,r-.14])
@@ -513,7 +523,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
   if(n<floorStarts[0]&&!outsideVisible)continue
   if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],interior)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   let {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
-  if(lift&&n>=rollingGate.start&&n<rollingGate.end)v=v.map(([x,y,...rest])=>[x,Math.min(2.22,y+lift),...rest])
+  if(lift&&(n>=rollingGate.start&&n<rollingGate.end||walkFaces[n]?.[0]==='gateLiner'))v=v.map(([x,y,...rest])=>[x,Math.min(2.22,y+lift),...rest])
   if(mirror){
    if(n>=floorStarts[0])break
    const group=walkFaces[n][0]

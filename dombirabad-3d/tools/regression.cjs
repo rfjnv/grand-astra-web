@@ -39,6 +39,12 @@ Object.assign(walker,{x:25.9658,z:-1.6918,height:1.36})
 assert(indoor()&&onDescent()&&!hideFacade())
 assert(!walkHidden('portals',hideFacade()))
 // Walk both directions through the left portal without a floor teleport.
+const liner=walkFaces.findIndex(([g])=>g==='gateLiner')
+assert(liner>=faces.length&&liner<floorStarts[0])
+const [lo,hi]=portals[2]
+assert.deepEqual(walkFaces[liner][2],[street(lo+.1,descent.street,-.56),street(hi-.1,descent.street,-.56),street(hi-.1,2.22,-.56),street(lo+.1,2.22,-.56)])
+Object.assign(walker,{x:gateX,z:gateZ,height:1.36})
+assert(descent.street+gateLift()>=2.22)
 placeWalker('gate')
 const startX=walker.x
 assert.equal(gateLift(),0)
