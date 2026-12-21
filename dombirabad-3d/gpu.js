@@ -42,7 +42,7 @@ function renderer(canvas){
  world=origin+corner.xyz*dims;world.y+=officeMode;
  coord=vec3(0.,0.,8.);base=tint*corner.w;
  }
- if(uvw.z<-.5){coord.z=uvw.z< -1.5?10.:0.;world.y=min(2.22,pos.y+gateRise);}
+ if(uvw.z<-.5){coord.z=uvw.z< -1.5?10.:-1.;world.y+=gateRise;}
  if(officeMode<0.)world=pos*origin.z+vec3(origin.x,0.,origin.y);
  gl_Position=camera*vec4(world,1.);}
  `)
@@ -68,6 +68,9 @@ function renderer(canvas){
   if(dot(clipPlane.xy,world.xz)<clipPlane.z)discard;
   if(observer.w>1.5&&abs(world.x-(${sideDoor}))<.69&&abs(world.z+16.35)<.27&&world.y>=0.&&world.y<2.4)discard;
   float m=coord.z;
+  // Clip moving slats at the housing. Flattening them stacks all caps on its underside.
+  if((m<0.||m>9.5)&&world.y>=2.2199)discard;
+  if(m<0.)m=0.;
   if(m>4.5&&m<5.5){if(dayMode<.5)discard;m=0.;}
   vec3 c=base;
   if(m<3.5&&ready>.5)c=texture2D(lightmap,coord.xy).rgb;
@@ -110,7 +113,7 @@ function renderer(canvas){
   }else{
    // Below grade the wall grain needs a vertical texture coordinate too.
    bool wall=m>8.5;
-   vec2 st=wall?q:world.y<-.21?world.xz:q;
+   vec2 st=abs(m-7.5)<.1?world.xz:(wall||world.y>=-.21?q:world.xz);
    if(m>9.5)c*=.78+.22*smoothstep(.0,.035,fract((world.y-gateRise+.245)/.273));
    float grain=hash(floor(st*133.))-.5;
    c+=grain*(wall?.014:world.y<-.21?.064:.031)+.024*(noise(st*1.4)-.5);
@@ -147,6 +150,7 @@ function renderer(canvas){
   if(kind===6&&p.some(q=>q[1]!==p[0][1])&&
      p.some((q,j)=>p.some((v,k)=>j!==k&&v[0]===q[0]&&v[2]===q[2]&&v[1]!==q[1])))kind=9
   const [x,y,w,h]=maps[++idx]||[0,0,0,0]
+  if((g==='portals'||g==='context')&&p.every(v=>v[1]===2.22))kind=7.5 // horizontal housing
   if(g==='shutter')kind=-1
   if(g==='gateLiner')kind=-2
   if(kind===1||kind===2)kind+=glassSide(g)*.1

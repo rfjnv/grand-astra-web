@@ -45,6 +45,14 @@ const [lo,hi]=portals[2]
 assert.deepEqual(walkFaces[liner][2],[street(lo+.1,descent.street,-.56),street(hi-.1,descent.street,-.56),street(hi-.1,2.22,-.56),street(lo+.1,2.22,-.56)])
 Object.assign(walker,{x:gateX,z:gateZ,height:1.36})
 assert(descent.street+gateLift()>=2.22)
+for(const [group,,vertices] of walkFaces){
+ if(group!=='shutter'&&group!=='gateLiner')continue
+ assert.equal(raisedPanel(vertices,gateLift()),null)
+ for(const lift of [.1,.5,1.3,2.4]){
+  const visible=raisedPanel(vertices,lift)
+  if(visible)assert(visible.some(p=>p[1]<2.22))
+ }
+}
 placeWalker('gate')
 const startX=walker.x
 assert.equal(gateLift(),0)

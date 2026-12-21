@@ -403,7 +403,9 @@ function construct(){
    lining(r-.14,b,top,2.22)
    for(const u of [l+.14,r-.14])
     scenery('#494641',street(u,top,back),street(u,top,-.22),street(u,2.22,-.22),street(u,2.22,back))
-   scenery('#383531',street(l,2.22,back),street(r,2.22,back),street(r,2.22,-.24),street(l,2.22,-.24))
+   // Only bridge the gap behind the existing housing soffit.
+   const rear=rollingGate.rear
+   scenery('#181616',street(l+.14,2.22,back),street(r-.14,2.22,back),street(r-.14,2.22,rear),street(l+.14,2.22,rear))
 
   }
   if(f>=0)for(let i=0;i<7;i++){
@@ -486,6 +488,10 @@ const walkFaces=faces.map((v,i)=>{
 }).concat(surroundings)
 // The previous flight must be visible from the landing before entering the stairwell.
 function firstVisibleLevel(){return visibleRamp()?0:indoor()?Math.max(0,storey()):1}
+function raisedPanel(vertices,lift){
+ if(vertices.every(p=>p[1]+lift>=2.2199))return null
+ return vertices.map(([x,y,...rest])=>[x,Math.min(2.22,y+lift),...rest])
+}
 let walkPrimitives
 // Reflection planes follow the three glazed elevations, including the angled frontage.
 const glassPlanes=[0,1,6].map(i=>{
@@ -523,7 +529,10 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
   if(n<floorStarts[0]&&!outsideVisible)continue
   if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],interior)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   let {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
-  if(lift&&(n>=rollingGate.start&&n<rollingGate.end||walkFaces[n]?.[0]==='gateLiner'))v=v.map(([x,y,...rest])=>[x,Math.min(2.22,y+lift),...rest])
+  if(lift&&(n>=rollingGate.start&&n<rollingGate.end||walkFaces[n]?.[0]==='gateLiner')){
+   v=raisedPanel(v,lift)
+   if(!v)continue
+  }
   if(mirror){
    if(n>=floorStarts[0])break
    const group=walkFaces[n][0]

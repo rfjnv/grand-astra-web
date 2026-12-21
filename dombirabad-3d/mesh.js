@@ -91,7 +91,8 @@ function facade(i){
    rect(l,r,floor,lintel,back,'#151617')
    const A=l+.14,B=r-.14
    if(gate){
-    block(A,B,2.22,3.76,back+.01,-.24,'#302b29','#181616')
+    rollingGate.rear=back+.01
+    block(A,B,2.22,3.76,rollingGate.rear,-.24,'#302b29','#181616')
     rollingGate.start=faces.length
     for(let i=0;i<9;i++){
      let y=-.245+i*.273
