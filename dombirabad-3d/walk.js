@@ -53,6 +53,8 @@ function gateLift(){
  const t=clampWalk((7-d)/4,0,1)
  return 2.49*t*t*(3-2*t)
 }
+// Keep the exterior portal visible on both sides of the gate plane.
+function hideFacade(){return indoor()&&!onDescent()&&storey()!==-1}
 function seeStreet(){return !indoor()||walker.height>=0||walker.x>7&&walker.z> -5&&visibleRamp()}
 function visibleRamp(){
  return onDescent()||storey()<0||gateLift()>0
@@ -333,8 +335,10 @@ function construct(){
    }else{
     // Keep the perimeter column finish and skirting behind the exterior skin.
     const back=f>=0&&k==='col'?Math.max(z,F[0][1]+.05):z
-    cube(x,X,back,Z,y,y+H,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
-    cube(x-.008,X+.008,back-.008,Z+.008,y,y+.115,'#a39784','#938d80')
+    // Clip interior finishes to the ramp lining without moving structural axes.
+    const front=f<=0&&x>=descent.foot-.21&&Math.abs(Z-descent.left)<.3&&z<descent.left?descent.left-.012:Z
+    cube(x,X,back,front,y,y+H,k==='shaft'?'#969d9a':'#e4e1d9',k==='shaft'?'#808a88':'#c2bfb7')
+    cube(x-.008,X+.008,back-.008,front+.008,y,y+.115,'#a39784','#938d80')
    }
   }
   for(const [x,z] of plan.fixtures){
@@ -348,8 +352,12 @@ function construct(){
   if(f<0){
    basement.forEach(([x,z],i)=>{
     let [X,Z]=basement[(i+1)%basement.length]
-    scenery(i%2?'#aeb4b2':'#c4c4bc',[x,y,z],[X,y,Z],[X,-.3,Z],[x,-.3,z])
-    scenery('#52716b',[x,y+1,z],[X,y+1,Z],[X,y+1.16,Z],[x,y+1.16,z])
+    // Shared edges instead of a second surface at identical depth.
+    const finish=i%2?'#aeb4b2':'#c4c4bc'
+    const band=(bottom,top,color)=>scenery(color,[x,bottom,z],[X,bottom,Z],[X,top,Z],[x,top,z])
+    band(y,y+1,finish)
+    band(y+1,y+1.16,'#52716b')
+    band(y+1.16,-.3,finish)
    })
    // Ramp and flat apron meet the skew facade at the gate.
    const {foot,head,left,right,street:top}=descent
@@ -375,12 +383,17 @@ function construct(){
    for(const x of [14,18,22]){
     cube(x-.06,x+.06,-2.72,-.42,4.88,4.98,'#fff6db','#eae4cf')
    }
-   // Continue the inside lining down to the threshold, leaving the rolling opening clear.
-   const [l,r]=portals[2]
-   scenery('#d5d0c8',street(l-.87,2.22,-.54),street(r+1.4,2.22,-.54),street(r+1.4,5,-.54),street(l-.87,5,-.54))
-   for(const [a,b] of [[l-.87,l],[r,r+1.4]])
-    scenery('#ccc8bf',street(a,top,-.54),street(b,top,-.54),street(b,2.22,-.54),street(a,2.22,-.54))
-
+   // Close the lining against the sloped frontage and both shutter tracks.
+   const [l,r]=portals[2],back=-.54
+   const along=z=>(z-F[1][1]+edges[1].a*back)/edges[1].b
+   const a=along(left),b=along(right)
+   const lining=(u,v,h,H)=>scenery('#ccc8bf',street(u,h,back),street(v,h,back),street(v,H,back),street(u,H,back))
+   lining(a,b,2.22,5)
+   lining(a,l+.14,top,2.22)
+   lining(r-.14,b,top,2.22)
+   for(const u of [l+.14,r-.14])
+    scenery('#494641',street(u,top,back),street(u,top,-.22),street(u,2.22,-.22),street(u,2.22,back))
+   scenery('#383531',street(l,2.22,back),street(r,2.22,back),street(r,2.22,-.24),street(l,2.22,-.24))
 
   }
   if(f>=0)for(let i=0;i<7;i++){
@@ -418,7 +431,6 @@ function construct(){
    }
    if(f===0&&i===1){
     const [l,r]=portals[2]
-   scenery('#d5d0c8',street(l-.87,2.22,-.54),street(r+1.4,2.22,-.54),street(r+1.4,5,-.54),street(l-.87,5,-.54))
     rect(end,l,0,5,wall);end=r
    }
    rect(end,L,0,5.00,wall);rect(end,L,0,.14,base,depth-.014)
@@ -485,7 +497,7 @@ function glassSide(group){
 function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
  const within=indoor(),level=storey(),index=level+1
  const sideOpen=!within&&!mirror&&openSideDoor()
- const doors=!within&&!mirror&&showFrontGlass()
+ const interior=hideFacade(),doors=!interior&&!mirror&&showFrontGlass()
  const scale=.32,rw=Math.ceil(w*scale),rh=Math.ceil(h*scale)
  const reflections=mirror||within?null:glassPlanes.map(plane=>facingGlass(plane)?
   walkRaster(rw,rh,{rows:reflectedRows([R,U,D],plane),f:f*scale,near},plane):null)
@@ -499,7 +511,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
  const lower=floorStarts[firstVisibleLevel()],upper=floorStarts[index+2]??walkPrimitives.length
  for(let n=0;n<walkPrimitives.length+office.length;n++){
   if(n<floorStarts[0]&&!outsideVisible)continue
-  if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],within)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
+  if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],interior)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   let {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
   if(lift&&n>=rollingGate.start&&n<rollingGate.end)v=v.map(([x,y,...rest])=>[x,Math.min(2.22,y+lift),...rest])
   if(mirror){

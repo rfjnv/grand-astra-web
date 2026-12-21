@@ -118,7 +118,8 @@ function updateFloor(){
  const inside=indoor(),f=storey(),on=stairs(walker.x,walker.z)
  $("officeWalk").hidden=!inside||f<1
  document.body.classList.toggle('inside',inside)
- $('floorPanel').hidden=$('levelHint').hidden=$('outdoors').hidden=!inside
+ $('floorPanel').hidden=!inside||onDescent()
+ $('levelHint').hidden=$('outdoors').hidden=!inside
  const gateNearby=!inside&&Math.hypot(walker.x-gateX,walker.z-gateZ)<8.5
  $('entryPanel').hidden=inside||gateNearby
  if(gateNearby){

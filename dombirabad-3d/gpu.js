@@ -108,10 +108,12 @@ function renderer(canvas){
   }else if(m>3.5&&m<4.5){
    c*=.75+.32*noise(q*5.)+.17*hash(floor(q*32.));
   }else{
-   vec2 st=world.y<-.21?world.xz:q;
+   // Below grade the wall grain needs a vertical texture coordinate too.
+   bool wall=m>8.5;
+   vec2 st=wall?q:world.y<-.21?world.xz:q;
    float grain=hash(floor(st*133.))-.5;
-   c+=grain*(world.y<-.21?.064:.031)+.024*(noise(st*1.4)-.5);
-   if(world.y<-.21&&base.g>base.r)c*=.85+.25*noise(st*4.);
+   c+=grain*(wall?.014:world.y<-.21?.064:.031)+.024*(noise(st*1.4)-.5);
+   if(!wall&&world.y<-.21&&base.g>base.r)c*=.85+.25*noise(st*4.);
    if(world.y<.25&&world.y>-.21)c*=.87+.13*smoothstep(-.21,.25,world.y);
   }
   gl_FragColor=vec4(c,glassAlpha>0.?glassAlpha:1.);
@@ -140,6 +142,8 @@ function renderer(canvas){
    else doors.push([start,size])
   }
   if(kind===6&&!normalCount)normalCount=data.length/9
+  if(kind===6&&p.every(q=>q[1]<0)&&p.some(q=>q[1]!==p[0][1])&&
+     (p.every(q=>q[0]===p[0][0])||p.every(q=>q[2]===p[0][2])||color==='#52716b'))kind=9
   const [x,y,w,h]=maps[++idx]||[0,0,0,0]
   if(g==='shutter')kind=-1
   if(kind===1||kind===2)kind+=glassSide(g)*.1
@@ -253,8 +257,8 @@ function renderer(canvas){
   gl.uniform1f(gateRise,walking?gateLift():0)
   if(walking&&!indoor())mirrors(w,h,project)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(seeStreet())for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
-   if(!indoor()&&showFrontGlass())for(const [start,count] of doors)gl.drawArrays(gl.TRIANGLES,start,count)
+  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(seeStreet())for(const [first,num] of batches[Number(hideFacade())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
+   if(!hideFacade()&&showFrontGlass())for(const [start,count] of doors)gl.drawArrays(gl.TRIANGLES,start,count)
    const begin=offsets[floorStarts[firstVisibleLevel()]]
    const end=offsets[floorStarts[i+2]]??offsets.at(-1)
    gl.drawArrays(gl.TRIANGLES,begin,end-begin)

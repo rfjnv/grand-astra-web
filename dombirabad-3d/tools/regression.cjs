@@ -27,6 +27,17 @@ for(const distance of [1,5]){
  Object.assign(walker,{x,z})
  assert.equal(showFrontGlass(),distance>1.8)
 }
+// Each basement stripe fills the gap between adjacent finishes, without overlap.
+const bands=walkFaces.map((v,i)=>v[1]==='#52716b'?i:-1).filter(i=>i>=0)
+assert.equal(bands.length,basement.length)
+for(const i of bands){
+ const [below,paint,above]=walkFaces.slice(i-1,i+2).map(v=>v[2])
+ assert.deepEqual(below.slice(2).reverse(),paint.slice(0,2))
+ assert.deepEqual(paint.slice(2).reverse(),above.slice(0,2))
+}
+Object.assign(walker,{x:25.9658,z:-1.6918,height:1.36})
+assert(indoor()&&onDescent()&&!hideFacade())
+assert(!walkHidden('portals',hideFacade()))
 // Walk both directions through the left portal without a floor teleport.
 placeWalker('gate')
 const startX=walker.x
