@@ -27,6 +27,24 @@ for(const distance of [1,5]){
  Object.assign(walker,{x,z})
  assert.equal(showFrontGlass(),distance>1.8)
 }
+// Walk both directions through the left portal without a floor teleport.
+placeWalker('gate')
+const startX=walker.x
+assert.equal(gateLift(),0)
+for(const direction of [-1,1]){
+ const target=direction<0?10:startX
+ for(let i=0;i<310&&Math.abs(walker.x-target)>.001;i++){
+  const before=walker.height
+  advance(direction*Math.min(.09,Math.abs(target-walker.x)),0)
+  assert(Math.abs(walker.height-before)<.03)
+  if(Math.abs(walker.x-gateX)<2)assert(gateLift()>2.4)
+  if(Math.abs(walker.x-18)<.05)assert(!accessible(walker.x,descent.left+.05))
+ }
+ assert(Math.abs(walker.x-target)<.001)
+ assert.equal(storey(),direction<0?-1:0)
+ assert(Math.abs(walker.height-(direction<0?-1.62:1.36))<.001)
+}
+assert.equal(gateLift(),0)
 assert.equal(stone,'#f5ddc7')
 assert.equal(faces.filter(([g,c])=>g==='landscape'&&c===paintLine).length,11)
 assert.equal(items.filter(v=>v.glass).length,10)

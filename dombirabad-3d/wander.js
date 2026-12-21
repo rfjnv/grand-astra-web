@@ -41,7 +41,7 @@ function drawMap(){
  c.beginPath();c.moveTo(0,0);c.arc(0,0,13,-Math.PI/2-ang,-Math.PI/2+ang);c.closePath();c.fillStyle='#1561ce60';c.fill()
  c.beginPath();c.arc(0,0,8/zoom,0,7);c.fillStyle='#145bb3';c.fill();c.strokeStyle='#fff';c.lineWidth=3/zoom;c.stroke();c.restore()
  c.translate(32,34);c.rotate(+north.value*Math.PI/180-a);c.fillStyle='#164d40';c.font='bold 24px Arial';c.fillText('С',-9,-9);c.beginPath();c.moveTo(0,-6);c.lineTo(-9,16);c.lineTo(0,11);c.lineTo(9,16);c.fill()
- const txt=inside?(f<0?'Подвал':(f+1)+' этаж')+' · '+(f>=0?'+':'')+datum(f).toFixed(2).replace('.',','):'Участок'
+ const txt=onDescent()?'Пандус · '+(walker.height-1.68).toFixed(2).replace('.',',')+' м':inside?(f<0?'Подвал':(f+1)+' этаж')+' · '+(f>=0?'+':'')+datum(f).toFixed(2).replace('.',','):'Участок'
  if($('mapText').textContent!==txt)$('mapText').textContent=txt
 }
 function movePoint(x,z,f,inside){
@@ -119,7 +119,12 @@ function updateFloor(){
  $("officeWalk").hidden=!inside||f<1
  document.body.classList.toggle('inside',inside)
  $('floorPanel').hidden=$('levelHint').hidden=$('outdoors').hidden=!inside
- $('entryPanel').hidden=inside
+ const gateNearby=!inside&&Math.hypot(walker.x-gateX,walker.z-gateZ)<8.5
+ $('entryPanel').hidden=inside||gateNearby
+ if(gateNearby){
+  $('levelHint').hidden=false
+  $('levelHint').textContent=gateLift()>=2.48?'Пройдите вперёд к спуску':'Подойдите к воротам — они откроются'
+ }
  $('liftRide').hidden=!inside||Math.hypot(walker.x-16.4,walker.z+8.66)>1.65
  if(inside){
   $('floorChoice').value=f
@@ -130,7 +135,7 @@ function updateFloor(){
    $('spotChoice').value=roomSpot
   }
   const height=walker.height-1.68
-  const msg=(on?'Лестница':f<0?'Подвал':f===0?'Первый этаж':'Этаж '+(f+1))+' · '+(height>=0?'+':'')+height.toFixed(2).replace('.',',')+' м'
+  const msg=(onDescent()?'Пандус в подвал':on?'Лестница':f<0?'Подвал':f===0?'Первый этаж':'Этаж '+(f+1))+' · '+(height>=0?'+':'')+height.toFixed(2).replace('.',',')+' м'
   if($('levelHint').textContent!==msg)$('levelHint').textContent=msg
  }
 }
@@ -251,7 +256,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyM')return $('floorPlanBtn').click()
  if(e.code==='KeyE'){
   if(!$('liftRide').hidden){if(document.pointerLockElement)document.exitPointerLock();$('liftRide').click()}
-  else if(!indoor())visit(0,'hall')
+  else if(!indoor()&&!$('entryPanel').hidden)visit(0,'hall')
   else if(storey()===0)jumpTo('door')
   return
  }

@@ -32,7 +32,7 @@ function loadView(){
   if(!floors[f]||a.length!==5||!valid(a))return
   let [x,z,heading,tilt,height]=a
   if(Math.abs(height-1.68-datum(f))>2.7||Math.abs(tilt)>1.49)return
-  if(!inPlan(x,z,floors[f].poly)&&(f!==0||!outsideOK(x,z)))return
+  if(!inPlan(x,z,floors[f].poly)&&(f!==0||!outsideOK(x,z)&&!(Math.abs(doorCoords(x,z)[0]-gateAxis)<1.18&&Math.abs(doorCoords(x,z)[1])<1.25)))return
   $('walkBtn').click();Object.assign(walker,{x,z,heading,tilt,height});setOffice(office==='1');drawWalk()
  }else if(kind==='model'&&path){
   const a=path.split(',').map(Number)

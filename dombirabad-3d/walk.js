@@ -36,7 +36,32 @@ function outsideHeight(x,z){
  if(n>.18&&n<1.185&&u>4.618&&u<8.068)return -.32*(8.068-u)/3.45
  return -.32
 }
+// Sheet plans give the ramp footprint and levels. The grade and landing are illustrative.
+const descent={foot:12.53,head:24.2,left:-4.15,right:1.0,street:-.32}
+const gateAxis=(portals[2][0]+portals[2][1])/2
+const [gateX,,gateZ]=street(gateAxis,0)
+function rampLevel(x){
+ const {foot,head,street}=descent
+ return datum(-1)+(street-datum(-1))*clampWalk((x-foot)/(head-foot),0,1)
+}
+function onDescent(x=walker.x,z=walker.z){
+ return x>=descent.foot&&z>descent.left&&z<descent.right&&doorCoords(x,z)[1]<=0&&walker.height<2
+}
+function gateLift(){
+ if(storey()>0)return 0
+ const d=Math.hypot(walker.x-gateX,walker.z-gateZ)
+ const t=clampWalk((7-d)/4,0,1)
+ return 2.49*t*t*(3-2*t)
+}
+function seeStreet(){return !indoor()||walker.height>=0||walker.x>7&&walker.z> -5&&visibleRamp()}
+function visibleRamp(){
+ return onDescent()||storey()<0||gateLift()>0
+}
 function placeWalker(where){
+ if(where==='gate'){
+  Object.assign(walker,{x:gateX+8,z:gateZ,heading:-Math.PI/2,tilt:-.12,step:0,height:1.36})
+  return
+ }
  const [x,,z]=street(6.25,0,23)
  const [a,,b]=street(10.18,0,0)
  const [X,Z,tx,tz,look]=where==='park'?[-1.65,-21.17,2.6,-23.35,-.135]:where==='garden'?[-29,-25.8,-38,-26,.02]:where==='court'?[-4,14,-14,2,.34]:where==='side'?[16,-31,1,-16,.42]:[x,z,a,b,.47]
@@ -187,6 +212,7 @@ function indoor(){return inPlan(walker.x,walker.z,floors[storey()].poly)}
 function stairs(x,z){return cores.find(c=>x>=c.x&&x<=c.X&&z<c.toe&&z>=c.z)}
 function elevation(x,z){
  const y=walker.height-1.68,f=storey()
+ if(onDescent(x,z))return rampLevel(x)
  if(!inPlan(x,z,floors[f].poly))return outsideHeight(x,z)
  const c=stairs(x,z)
  if(!c||f<0&&c===cores[2])return datum(f)
@@ -207,13 +233,24 @@ function blocked(f,x,z){
 }
 function accessible(x,z){
  const f=storey(),poly=floors[f].poly,[u,n]=doorCoords(x,z)
+ if(f<=0){
+  const inGate=Math.abs(u-gateAxis)<1.18
+  if(n>0&&n<1.25&&inGate&&Math.abs(walker.height-1.36)<.23)return true
+  if(onDescent(x,z)){
+   if(z<descent.left+.42||z>descent.right-.42)return false
+   if(n>-.91&&!inGate)return false
+   if(!onDescent()&&inPlan(walker.x,walker.z)&&!(f===-1&&walker.x<=descent.foot))return false
+   return Math.abs(rampLevel(x)+1.68-walker.height)<.23
+  }
+  if(onDescent()&&x>=descent.foot&&!(n>0&&inGate))return false
+ }
  if(f===0&&Math.abs(x-sideDoor)<.46&&Math.abs(z+16.35)<1.35)return true
  if(f===0&&Math.abs(u-10.18)<.85&&Math.abs(n)<1.42)return true
  if(!inPlan(x,z,poly))return f===0&&outsideOK(x,z)
  if(blocked(f,x,z))return false
  const c=stairs(x,z)
  if(c===cores[3])return false
- if(x>12.48&&z> -4.15&&f<=0)return false
+ if(x>=descent.foot&&z>descent.left&&f<=0)return false
  if(f===0&&x>12.45&&z> -4.32)return false
  return Math.abs(elevation(x,z)-(walker.height-1.68))<.23
 }
@@ -231,7 +268,7 @@ function roomAt(f,spot){
  }else if(spot==='lift'){x=17.57;z=-8.66;h=-Math.PI/2}
  else if(spot==='production'){x=6.53;z=-7;h=-1.57}
  else if(spot==='wc'){x=-21.92;z=13.9;h=-1.57}
- else if(spot==='ramp'){x=11;z=-1.18;h=1.57;t=.05}
+ else if(spot==='ramp'){x=11;z=gateZ;h=Math.PI/2;t=.11}
  else {const p=street(10.18,0,-2.15);x=p[0];z=p[2];h=Math.atan2(14-x,z+11)}
  Object.assign(walker,{x,z,height:datum(f)+1.68,heading:h,tilt:t,step:0})
 }
@@ -305,7 +342,7 @@ function construct(){
    slab(x-.11,x+.11,z-.117,z+.117,y+.435,'#b1c3c4')
   }
   for(let x of [-23.47,-17.47,-11.47,-5.47,.53,6.53,17.53]){
-   cube(x-.13,x+.13,-11.26,x< -12.57?16.15:1.47,y+H-.4,y+H,'#dedbd2')
+   cube(x-.13,x+.13,-11.26,f<0&&x>descent.foot?descent.left:x< -12.57?16.15:1.47,y+H-.4,y+H,'#dedbd2')
   }
   for(let z=-10.15;z<2;z+=3)slab(-27.96,12.4,z,z+.017,y+.006,'#aba89e')
   if(f<0){
@@ -314,9 +351,37 @@ function construct(){
     scenery(i%2?'#aeb4b2':'#c4c4bc',[x,y,z],[X,y,Z],[X,-.3,Z],[x,-.3,z])
     scenery('#52716b',[x,y+1,z],[X,y+1,Z],[X,y+1.16,Z],[x,y+1.16,z])
    })
-   // Indicative descending surface, no vehicle routing.
-   scenery('#838685',[12.53,y+.015,-4.15],[24.94,-.24,-4.15],[28.08,-.24,1.10],[12.53,y+.015,1.83])
-   for(const z of [-4.15,1.83])scenery('#98978e',[12.53,y,z],[25,y,z],[25,-.24,z])
+   // Ramp and flat apron meet the skew facade at the gate.
+   const {foot,head,left,right,street:top}=descent
+   const end=z=>F[1][0]+(z-F[1][1])*edges[1].a/edges[1].b
+   const level=x=>rampLevel(x)+.008
+   const point=(x,z,dy=0)=>[x,level(x)+dy,z]
+   scenery('#eeeae1',[foot,4.995,left],[end(left),4.995,left],[end(right),4.995,right],[foot,4.995,right])
+   scenery('#858580',point(foot,left),point(head,left),point(head,right),point(foot,right))
+   scenery('#95958f',point(head,left),point(end(left),left),point(end(right),right),point(head,right))
+   for(const z of [left,right]){
+    const side=z===left?1:-1
+    for(const [a,b] of [[foot,head],[head,end(z)]]){
+     scenery('#d2d0c7',[a,y,z],[b,y,z],[b,5,z],[a,5,z])
+     const k=z+side*.015
+     scenery('#716e66',point(a,k),point(b,k),point(b,k,.18),point(a,k,.18))
+     scenery('#b38a46',point(a,k,.77),point(b,k,.77),point(b,k,.85),point(a,k,.85))
+     const v=z+side*.28
+     scenery('#f5ebc9',point(a,v,.008),point(b,v,.008),point(b,v+side*.09,.008),point(a,v+side*.09,.008))
+    }
+   }
+   for(let x=foot+.45;x<head;x+=.55)
+    scenery('#737470',point(x,left+.4,.003),point(x+.035,left+.4,.003),point(x+.035,right-.4,.003),point(x,right-.4,.003))
+   for(const x of [14,18,22]){
+    cube(x-.06,x+.06,-2.72,-.42,4.88,4.98,'#fff6db','#eae4cf')
+   }
+   // Continue the inside lining down to the threshold, leaving the rolling opening clear.
+   const [l,r]=portals[2]
+   scenery('#d5d0c8',street(l-.87,2.22,-.54),street(r+1.4,2.22,-.54),street(r+1.4,5,-.54),street(l-.87,5,-.54))
+   for(const [a,b] of [[l-.87,l],[r,r+1.4]])
+    scenery('#ccc8bf',street(a,top,-.54),street(b,top,-.54),street(b,2.22,-.54),street(a,2.22,-.54))
+
+
   }
   if(f>=0)for(let i=0;i<7;i++){
    const {L,P}=edges[i]
@@ -351,6 +416,11 @@ function construct(){
     if(!f){opening(1.995,5.397,.08,3.75);opening(8.398,11.962,0,3.75,true)}
     else for(let m of [3.8,8.13,12.46,16.79])opening(m-1.04,m+1.04,f===6?1.13:.02,f===6?4:3.66)
    }
+   if(f===0&&i===1){
+    const [l,r]=portals[2]
+   scenery('#d5d0c8',street(l-.87,2.22,-.54),street(r+1.4,2.22,-.54),street(r+1.4,5,-.54),street(l-.87,5,-.54))
+    rect(end,l,0,5,wall);end=r
+   }
    rect(end,L,0,5.00,wall);rect(end,L,0,.14,base,depth-.014)
   }
   if(f===6)continue
@@ -384,14 +454,16 @@ function openSideDoor(){
  return Math.hypot(walker.x-sideDoor,walker.z-F[0][1])<1.8
 }
 const wallGroups=/^(wall|portals|street|canopy|roof)/
-function walkHidden(g,inside){return g==='modelBase'||g==='frontGlass'||(inside&&wallGroups.test(g))}
-const walkFaces=faces.map(v=>{
+function walkHidden(g,inside){return g==='gateBack'||g==='modelBase'||g==='frontGlass'||(inside&&wallGroups.test(g))}
+const walkFaces=faces.map((v,i)=>{
+ if(i===rollingGate.back)return ['gateBack',v[1],v[2],v[3]]
+ if(i>=rollingGate.start&&i<rollingGate.end)return ['shutter',v[1],v[2],v[3]]
  if(v===siteBase)return ['modelBase',v[1],v[2],v[3]]
  if(v[0]==='doorLeaves')return ['frontGlass',v[1],v[2],v[3]]
  return v
 }).concat(surroundings)
 // The previous flight must be visible from the landing before entering the stairwell.
-function firstVisibleLevel(){return indoor()?Math.max(0,storey()):1}
+function firstVisibleLevel(){return visibleRamp()?0:indoor()?Math.max(0,storey()):1}
 let walkPrimitives
 // Reflection planes follow the three glazed elevations, including the angled frontage.
 const glassPlanes=[0,1,6].map(i=>{
@@ -423,11 +495,13 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
   return {v:p.map(([a,b,c],j)=>[a,b,c,x+.5+((j===1||j===2&&p.length===4)?W-1:0),y+.5+(j>1?H-1:0)]),m,rgb:parseInt(color.slice(1),16),has:W>0}
  })
  const office=within&&level>0&&typeof furnished!=='undefined'&&furnished?officeCPU(level):[]
+ const lift=gateLift(),outsideVisible=seeStreet()
  const lower=floorStarts[firstVisibleLevel()],upper=floorStarts[index+2]??walkPrimitives.length
  for(let n=0;n<walkPrimitives.length+office.length;n++){
-  if(n<floorStarts[0]&&within&&walker.height<0)continue
+  if(n<floorStarts[0]&&!outsideVisible)continue
   if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],within)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
-  const {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
+  let {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
+  if(lift&&n>=rollingGate.start&&n<rollingGate.end)v=v.map(([x,y,...rest])=>[x,Math.min(2.22,y+lift),...rest])
   if(mirror){
    if(n>=floorStarts[0])break
    const group=walkFaces[n][0]

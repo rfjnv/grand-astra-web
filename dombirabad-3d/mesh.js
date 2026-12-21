@@ -1,6 +1,6 @@
 // Coordinates in metres. +X to the right on sheet 2, +Z down, +Y up.
 const {footprint:F,levels,portals,parapet:H}=survey
-const faces=[];let surface=0
+const rollingGate={};const faces=[];let surface=0
 let group='site'
 function face(color,...points){faces.push([group,color,points,surface])}
 function flat(color,y,...ids){face(color,...ids.map(i=>[F[i][0],y,F[i][1]]))}
@@ -87,15 +87,18 @@ function facade(i){
    for(let [a,b] of [[l,l+.105],[r-.105,r]])block(a,b,floor,lintel,back,-.14,'#c69e7c','#171412')
    block(l,r,3.92,4.03,back,-.14,soffit,'#171412')
    if(centre)group='doorLeaves'
+   if(gate)rollingGate.back=faces.length
    rect(l,r,floor,lintel,back,'#151617')
    const A=l+.14,B=r-.14
    if(gate){
     block(A,B,2.22,3.76,back+.01,-.24,'#302b29','#181616')
+    rollingGate.start=faces.length
     for(let i=0;i<9;i++){
      let y=-.245+i*.273
      block(A+.055,B-.055,y,y+.263,back+.01,-.30,i%2?'#272423':'#282524','#141313','#45403c')
      rect(A+.055,B-.055,y,y+.013,-.295,'#171616')
     }
+    rollingGate.end=faces.length
     for(let u of [A,B-.055])block(u,u+.055,-.27,2.22,back,-.22,'#504b46','#1e1b1a')
     block(l,r,floor,-.25,back,.12,'#b6afa6','#8c8278','#dad5cd')
    }else{

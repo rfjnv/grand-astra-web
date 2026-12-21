@@ -34,7 +34,7 @@ function renderer(canvas){
  shader(gl.VERTEX_SHADER,`
  attribute vec3 pos,rgb,uvw;
  uniform mat4 camera;
- uniform float officeMode;
+ uniform float officeMode,gateRise;
  attribute vec3 origin,dims,tint;
  attribute vec4 corner;
  varying vec3 world,coord,base;
@@ -42,6 +42,7 @@ function renderer(canvas){
  world=origin+corner.xyz*dims;world.y+=officeMode;
  coord=vec3(0.,0.,8.);base=tint*corner.w;
  }
+ if(uvw.z<-.5){coord.z=0.;world.y=min(2.22,pos.y+gateRise);}
  if(officeMode<0.)world=pos*origin.z+vec3(origin.x,0.,origin.y);
  gl_Position=camera*vec4(world,1.);}
  `)
@@ -140,6 +141,7 @@ function renderer(canvas){
   }
   if(kind===6&&!normalCount)normalCount=data.length/9
   const [x,y,w,h]=maps[++idx]||[0,0,0,0]
+  if(g==='shutter')kind=-1
   if(kind===1||kind===2)kind+=glassSide(g)*.1
   let rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
   for(let j=2;j<p.length;j++)for(let t of [0,j-1,j]){
@@ -201,7 +203,7 @@ function renderer(canvas){
   ext.drawArraysInstancedANGLE(gl.TRIANGLES,firstTree,endTree-firstTree,trees.length)
   ext.vertexAttribDivisorANGLE(a,0);gl.disableVertexAttribArray(a);gl.uniform1f(officeMode,0)
  }
- const matrix=gl.getUniformLocation(program,'camera')
+ const matrix=gl.getUniformLocation(program,'camera'),gateRise=gl.getUniformLocation(program,'gateRise')
  // Mirror only site geometry. Copy a small view per elevation before the main pass.
  const mirrorTex=gl.createTexture(),clip=gl.getUniformLocation(program,'clipPlane')
  const eye=gl.getUniformLocation(program,'observer')
@@ -248,9 +250,10 @@ function renderer(canvas){
   gl.uniform1f(gl.getUniformLocation(program,'elevation'),walking?walker.tilt:pitch)
   gl.uniform1f(gl.getUniformLocation(program,'dayMode'),daylight?1:0)
   gl.uniform4f(eye,0,0,0,0)
+  gl.uniform1f(gateRise,walking?gateLift():0)
   if(walking&&!indoor())mirrors(w,h,project)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(!indoor()||walker.height>=0)for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
+  if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(seeStreet())for(const [first,num] of batches[Number(indoor())])gl.drawArrays(gl.TRIANGLES,first,num);const f=storey(),i=f+1
    if(!indoor()&&showFrontGlass())for(const [start,count] of doors)gl.drawArrays(gl.TRIANGLES,start,count)
    const begin=offsets[floorStarts[firstVisibleLevel()]]
    const end=offsets[floorStarts[i+2]]??offsets.at(-1)
