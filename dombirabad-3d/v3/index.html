@@ -45,15 +45,15 @@ aside button{font-size:21px;width:42px;padding:0}#status{top:50%;left:50%;transf
 <div id="status" role="status">Готовим вид на Домбирабад…</div>
 <aside><button aria-label="Приблизить">+</button><button aria-label="Исходный вид">↺</button><button aria-label="Отдалить">−</button></aside>
 <div id="pad" aria-label="Джойстик движения"><span></span></div>
-<div id="hint">WASD — идти · Потяните для обзора · Shift — быстрее</div>
+<button id="yard" hidden style="position:fixed;top:26%;left:50%;transform:translateX(-50%);background:#204d40;color:white;padding:12px 19px;border-radius:28px;z-index:10"></button><div id="hint">WASD — идти · Потяните для обзора · Shift — быстрее</div>
 <a id="inside" href="../#walk/f1/21.15,-6.53,-1.01,0,1.68/0" hidden>Войти в здание ↗︎</a>
 <footer><nav id="cuts"><button>Срез</button><button>Один этаж</button><button>Раздвинуть</button></nav><nav id="places" aria-label="Точки прогулки"><button>Вход</button><button>Парковка</button><button>Сад</button><button>Двор</button></nav><nav aria-label="Ракурс" id="views"><button>Фасад</button><button>Вход</button><button>Двор</button><button>Сверху</button></nav>
 <nav aria-label="Освещение" id="lights"><button>Утро</button><button>День</button><button>Закат</button><button>Ночь</button></nav></footer>
 <script src="../geometry.js"></script><script src="../mesh.js"></script>
-<script src="../walk.js?v=garage1"></script>
+<script src="../walk.js?v=route1"></script>
 <script src="../office.js"></script>
 <script type="module">
-import('./scene.js?v=garage1').catch(e=>{
+import('./scene.js?v=route1').catch(e=>{
  console.error(e)
  const status=document.querySelector('#status')
  status.hidden=false

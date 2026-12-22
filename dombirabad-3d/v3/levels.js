@@ -1,5 +1,5 @@
 import * as T from '../studio/three.js'
-import {layerMesh} from './plan.js?v=garage1'
+import {layerMesh} from './plan.js?v=route1'
 
 function surface(emit){
  const positions=[],colors=[]
@@ -41,8 +41,12 @@ export function buildLevels(scene){
   if(!plans.has(f)){
    const mesh=surface(face=>{
     if(f===7){
-     panels(F,[],datum(f),0xeee7d9,face)
-     for(const {P,L} of edges)face(0xb2ab9b,P(0,37.1),P(L,37.1),P(L,H),P(0,H))
+     panels(F,[roofStair],datum(f),0xded7cb,face)
+     roofDetails(face)
+     for(let i=0;i<12;i++){
+      const {mid,X,toe}=roofStair,z=toe-i*.18
+      face(0xc0894d,[mid,37.09-i*.16,z],[X,37.09-i*.16,z],[X,37.09-i*.16,z-.18],[mid,37.09-i*.16,z-.18])
+     }
      return
     }
     const {pts,tri,groups}=layerMesh(f,'single',0)
@@ -63,19 +67,13 @@ export function buildLevels(scene){
      const [,tone,pts]=walkFaces[i]
      face(tone,...pts)
     }
-    if(f===7){
-     for(const {P,L} of edges)face(0xaca699,P(0,37.1),P(L,37.1),P(L,H),P(0,H))
-    }else{
-     panels(F,[],datum(f+1)-.3,0xeeeae1,face)
-     if(f===0)face(0x29282a,...[street(14.95,0,-.55),street(18.37,0,-.55),street(18.37,5,-.55),street(14.95,5,-.55)])
-    }
    })
    rooms.set(f,mesh);scene.add(mesh)
   }
   return rooms.get(f)
  }
  function valid(f,x,z){
-  if(f===7)return inPlan(x,z)&&F.every((a,i)=>distanceSq(x,z,a,F[(i+1)%F.length])>.49)
+  if(f===7)return inPlan(x,z)&&!roofBlocked(x,z)&&stairs(x,z)!==roofStair
   return inPlan(x,z,floors[f].poly)&&!blocked(f,x,z)&&!stairs(x,z)&&!(f<=0&&x>12.25&&z> -4.44)
  }
  function spawn(f,x,z){
@@ -89,7 +87,10 @@ export function buildLevels(scene){
   for(const obj of [...plans.values(),...rooms.values(),desks,glass])obj.visible=false
   if(!mode)return
   const stack=mode==='stack',inside=mode==='room'
-  if(inside)room(f).visible=true
+  if(inside){
+   // The next storey owns the ceiling with the matching stair opening.
+   for(let i=Math.max(-1,f-1);i<=Math.min(7,f+1);i++)room(i).visible=true
+  }
   else for(let i=stack?-1:f;i<=(stack?7:f);i++){
    const mesh=plan(i)
    mesh.visible=true

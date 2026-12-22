@@ -82,7 +82,8 @@ export function promenade(request,points){
    const distance=dt*(held('ShiftLeft')||held('ShiftRight')?4.7:2.65)/Math.max(1,Math.hypot(ahead,right))
    const dx=(sin(a)*ahead+cos(a)*right)*distance,dz=(-cos(a)*ahead+sin(a)*right)*distance
    const n=Math.ceil(Math.hypot(dx,dz)/.09)
-   for(let j=0;j<n;j++){
+   if(inside)advance(dx,dz)
+   else for(let j=0;j<n;j++){
     if(valid(walker.x+dx/n,walker.z))walker.x+=dx/n
     if(valid(walker.x,walker.z+dz/n))walker.z+=dz/n
    }
@@ -90,7 +91,7 @@ export function promenade(request,points){
    request()
   }else last=0
   const {x,z}=walker
-  walker.height=1.68+(inside?inside.y:outsideHeight(x,z))
+  if(!inside)walker.height=1.68+outsideHeight(x,z)
   camera.position.set(x,walker.height,z)
   camera.rotation.set(t,-a,0,'YXZ')
   camera.updateProjectionMatrix()

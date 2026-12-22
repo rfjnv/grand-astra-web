@@ -136,7 +136,7 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 #floorDialog label{font-size:13px;display:flex;align-items:center;gap:7px}
 #floorDialog input{accent-color:#214d40}
 #floorDialog button{background:#204d40;color:white;padding:0 14px}
-#liftRide{background:#204d40!important;color:white!important}
+#yard,#liftRide{background:#204d40!important;color:white!important}
 #roomBar #levelHint{max-width:94vw;text-align:center;white-space:normal}
 @media(max-width:540px){#roomBar #floorChoice{max-width:25vw}#floorDialog{padding:10px}#floorDialog h2{font-size:19px}}
 @media(max-width:560px){#realView .realHead .identity{display:none}}
@@ -159,10 +159,10 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 <div id="roomBar">
 <div class="pill" id="entryPanel"><button id="enterHall">Войти в здание →</button></div>
 <div class="pill" id="floorPanel" hidden>
-<select id="floorChoice" aria-label="Выбрать этаж"><option value="-1">Подвал</option><option value="0">1 этаж</option><option value="1">2 этаж</option><option value="2">3 этаж</option><option value="3">4 этаж</option><option value="4">5 этаж</option><option value="5">6 этаж</option><option value="6">7 этаж</option></select>
+<select id="floorChoice" aria-label="Выбрать этаж"><option value="-1">Подвал</option><option value="0">1 этаж</option><option value="1">2 этаж</option><option value="2">3 этаж</option><option value="3">4 этаж</option><option value="4">5 этаж</option><option value="5">6 этаж</option><option value="6">7 этаж</option><option value="7">Кровля</option></select>
 <select id="spotChoice" aria-label="Куда перейти"><option value="hall">Входной холл</option><option value="production">Основной зал</option><option value="technical">Техпомещение</option><option value="stairs">Лестница у входа</option><option value="central">Лестница в центре</option><option value="west">Лестница в крыле</option><option value="lift">Лифт</option><option value="wc">Санузлы</option><option value="ramp">Спуск с улицы</option><option value="street">Окно · Улица</option><option value="park">Окно · Парковка</option><option value="garden">Окно · Сад</option></select>
 <button id="floorPlanBtn">План ↗</button></div>
-<button id="liftRide" hidden>Лифт · выбрать этаж</button><button id="officeWalk" data-office hidden></button><small id="levelHint" hidden></small></div>
+<button id="yard" hidden></button><button id="liftRide" hidden>Лифт · выбрать этаж</button><button id="officeWalk" data-office hidden></button><small id="levelHint" hidden></small></div>
 <div id="mini"><div id="mapBox"><canvas id="mapPad" width="720" height="720" aria-label="Карта. Нажмите для перехода"></canvas><span id="mapText"></span></div>
 <div class="pill" id="mapActions"><button id="orient" aria-label="Карта по ходу движения" aria-pressed="false" title="Повернуть по ходу">↑</button><button id="expand" aria-label="Открыть план этажа" title="План этажа · M">⤢</button><button id="settings" aria-label="Настройки мыши">⚙</button></div></div>
 <dialog id="opts"><form method="dialog"><strong>Обзор мышью</strong><label>Чувствительность <output id="speedLabel"></output><br><input id="mouseSpeed" type="range" min=".5" max="2" step=".1"></label><label><input id="invert" type="checkbox"> Инвертировать Y</label><p>E — лифт или вход · M — план</p><button>Готово</button></form></dialog>
@@ -233,4 +233,4 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
  <div class="lightRow"><button id="lightPlay" aria-label="Смена времени суток">▶</button><input id="lightRange" aria-label="Сценическое освещение" type="range" min="0" max="4" step=".01" value="2"><span>☾</span></div>
  </div></div>
 </dialog>
-<script src="cards.js"></script><script src="geometry.js"></script><script src="mesh.js?v=gate5"></script><script src="render.js"></script><script src="uv.js"></script><script src="walk.js?v=garage1"></script><script src="office.js"></script><script src="gpu.js?v=gate5"></script><script src="solar.js"></script><script src="app.js"></script><script src="clock.js"></script><script src="wander.js?v=garage1"></script><script src="layers.js?v=garage1"></script><script src="ui.js?v=garage1"></script><script src="atmosphere.js?v=sky1"></script></html>
+<script src="cards.js"></script><script src="geometry.js"></script><script src="mesh.js?v=gate5"></script><script src="render.js"></script><script src="uv.js"></script><script src="walk.js?v=route1"></script><script src="office.js?v=route1"></script><script src="gpu.js?v=route1"></script><script src="solar.js"></script><script src="app.js"></script><script src="clock.js"></script><script src="wander.js?v=route1"></script><script src="layers.js?v=route1"></script><script src="ui.js?v=route1"></script><script src="atmosphere.js?v=sky1"></script></html>

@@ -175,7 +175,7 @@ function renderer(canvas){
  const records=items.filter(b=>!b.glass).map(b=>[b.x,b.y,b.z,b.X-b.x,b.h,b.Z-b.z,...[16,8,0].map(i=>(b.color>>i&255)/255)])
  function officeDraw(){
   const f=storey()
-  if(!furnished||f<1)return
+  if(!furnished||f<1||f===7)return
   const data=records
   gl.uniform1f(officeMode,datum(f))
   gl.bindBuffer(gl.ARRAY_BUFFER,unit)

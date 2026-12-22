@@ -95,7 +95,7 @@ function walkCamera(w,h){
  let {heading,tilt,x,z,height}=walker
  const s=Math.sin(heading),c=Math.cos(heading),t=Math.sin(tilt),v=Math.cos(tilt)
  // Lean towards the glass as the visitor approaches a window and looks out.
- if(indoor()&&storey()>=0){
+ if(indoor()&&storey()>=0&&storey()<7){
   for(const i of [0,1,6]){
    const e=edges[i],dx=x-F[i][0],dz=z-F[i][1],u=dx*e.a+dz*e.b,d=dz*e.a-dx*e.b
    if(d<.5||d>1.03||!windowSpans[storey()].some(([id,l,r])=>id===i&&u>l+.13&&u<r-.13))continue
@@ -262,6 +262,67 @@ function floorPlan(f){
  return {poly,walls,active,cols,fixtures}
 }
 for(let f=-1;f<7;f++)floors[f]=floorPlan(f)
+// Section G–Zh: the flight beside the lift reaches +37.10. The hood is schematic.
+const roofStair=cores[0]
+const roofShaft={x:12.82,X:15.18,z:-9.85,Z:-7.49,k:'shaft'}
+floors[7]={poly:F,cols:[],fixtures:[],active:[0],walls:[roofShaft]}
+function roofBlocked(x,z){
+ const c=roofStair
+ if(F.some((a,i)=>distanceSq(x,z,a,F[(i+1)%F.length])<.61**2))return true
+ if(x>roofShaft.x-.22&&x<roofShaft.X+.22&&z>roofShaft.z-.22&&z<roofShaft.Z+.22)return true
+ if(z>=c.z-.22&&z<c.toe+.22&&x>c.x-.22&&x<c.X+.22){
+  if(z<c.toe-.34||x<c.mid+.2||x>c.X-.2)return true
+ }
+ return false
+}
+function roofDetails(emit,parapet=true){
+ const {x,X,z,Z}=roofShaft,h=datum(7),stone=0xd3c8b8,metal=0x36434a
+ function box(a,b,u,v,l,r,c){
+  const p=[[a,h+l,u],[b,h+l,u],[b,h+l,v],[a,h+l,v]],q=p.map(([i,,j])=>[i,h+r,j])
+  emit(c,...q)
+  p.forEach((w,i)=>{const j=(i+1)%4;emit(c,w,p[j],q[j],q[i])})
+ }
+ if(parapet)for(const {P,L} of edges){
+  emit(stone,P(0,h),P(L,h),P(L,H),P(0,H))
+  emit(0xece2d1,P(0,H),P(L,H),P(L,H,-.32),P(0,H,-.32))
+  emit(0xb6ac9c,P(0,h,-.32),P(L,h,-.32),P(L,H,-.32),P(0,H,-.32))
+ }
+ box(x,X,z,Z,0,1.61,stone)
+ box(x-.14,X+.14,z-.14,Z+.14,1.61,1.72,metal)
+ const rim=[[x-.14,z-.14],[X+.14,z-.14],[X+.14,Z+.14],[x-.14,Z+.14]]
+ rim.forEach(([a,b],i)=>{const [u,v]=rim[(i+1)%4];emit(i%2?0x615f5a:0x807e74,[a,h+1.72,b],[u,h+1.72,v],[(x+X)/2,h+2.23,(z+Z)/2])})
+ const c=roofStair
+ function rail(a,b,u,v){
+  const n=Math.ceil(Math.hypot(u-a,v-b)/1.1)
+  for(let j=0;j<=n;j++){
+   const i=a+(u-a)*j/n,k=b+(v-b)*j/n
+   box(i-.025,i+.025,k-.025,k+.025,0,1.09,metal)
+  }
+  for(const y of [.48,1.09])box(a-.03,u+.03,b-.03,v+.03,y,y+.055,metal)
+ }
+ rail(c.x,c.z,c.x,c.toe);rail(c.X,c.z,c.X,c.toe)
+ rail(c.x,c.toe,c.mid,c.toe)
+}
+// Transfers at landings keep the approved exterior skin unchanged.
+const yardLinks=[
+ [0,'stairs',13.78,-18.3,'К лестнице у лифта'],
+ [0,'central',-6.65,-18.3,'К центральной лестнице'],
+ [0,'west',-30,8.5,'В левое крыло'],
+ [-1,'west',-34,6.85,'В подвал']
+]
+function yardLink(){
+ const inside=indoor()
+ for(const [f,spot,x,z,label] of yardLinks){
+  if(!inside&&Math.hypot(walker.x-x,walker.z-z)<1.85)return {label,f,spot}
+  const c=cores[spot==='stairs'?0:spot==='central'?1:f<0?3:2]
+  if(inside&&storey()===f&&Math.abs(walker.height-datum(f)-1.68)<.12&&
+    Math.hypot(walker.x-c.mid,walker.z-c.toe-.56)<1.38)return {label:'Выйти во двор',x,z}
+ }
+}
+function yardTransfer(t){
+ if(t.spot)roomAt(t.f,t.spot)
+ else Object.assign(walker,{x:t.x,z:t.z,heading:t.x< -28?-Math.PI/2:0,tilt:-.05,height:outsideHeight(t.x,t.z)+1.68})
+}
 function doorCoords(x,z){
  const {a,b}=edges[1],dx=x-F[1][0],dz=z-F[1][1]
  return [dx*a+dz*b,dx*b-dz*a]
@@ -274,7 +335,7 @@ function inPlan(x,z,poly=F){
  }
  return yes
 }
-function storey(){const y=walker.height-1.68;return y< -1.65?-1:clampWalk(Math.round(y/5.3),0,6)}
+function storey(){const y=walker.height-1.68;return y< -1.65?-1:clampWalk(Math.round(y/5.3),0,7)}
 function indoor(){return inPlan(walker.x,walker.z,floors[storey()].poly)}
 function stairs(x,z){return cores.find(c=>x>=c.x&&x<=c.X&&z<c.toe&&z>=c.z)}
 function elevation(x,z){
@@ -282,16 +343,17 @@ function elevation(x,z){
  if(onDescent(x,z))return rampLevel(x)
  if(!inPlan(x,z,floors[f].poly))return outsideHeight(x,z)
  const c=stairs(x,z)
- if(!c||f<0&&c===cores[2])return datum(f)
+ if(!c||f===7&&c!==roofStair||f<0&&c===cores[2])return datum(f)
  const d=z<=c.land?1:(c.toe-z)/(c.toe-c.land),phase=(x<c.mid?d:2-d)*.5
  let best=Infinity
- for(let k=c===cores[2]?0:-1;k<(c===cores[3]?0:6);k++){
+ for(let k=c===cores[2]?0:-1;k<(c===cores[3]?0:c===roofStair?7:6);k++){
   const h=datum(k)+(datum(k+1)-datum(k))*phase
   if(Math.abs(h-y)<Math.abs(best-y))best=h
  }
  return best
 }
 function blocked(f,x,z){
+ if(f===7)return roofBlocked(x,z)
  if(f<0&&garageHit(x,z))return true
  if(f>0&&typeof furnished!=="undefined"&&furnished&&officeHit(x,z))return true
  const {poly,walls}=floors[f]
@@ -315,7 +377,7 @@ function accessible(x,z){
  if(f===0&&Math.abs(x-sideDoor)<.46&&Math.abs(z+16.35)<1.35)return true
  if(f===0&&Math.abs(u-10.18)<.85&&Math.abs(n)<1.42)return true
  if(!inPlan(x,z,poly))return f===0&&outsideOK(x,z)
- if(blocked(f,x,z))return false
+ if(blocked(f===7&&walker.height<datum(7)+1.679?6:f,x,z))return false
  const c=stairs(x,z)
  if(c===cores[3])return false
  if(x>=descent.foot&&z>descent.left&&f<=0)return false
@@ -324,6 +386,10 @@ function accessible(x,z){
 }
 function roomAt(f,spot){
  let x,z,h=0,t=-.07
+ if(f===7){
+  Object.assign(walker,{x:14.38,z:-11.05,height:datum(7)+1.68,heading:0,tilt:-.52,step:0})
+  return
+ }
  if(f===-1&&['park','garden','street','hall'].includes(spot))spot='production'
  if(spot==='street'||spot==='exit'){
   const [X,,Z]=street(f?12.1:4.28,0,-.69),[a,,b]=street(10.18,0,-2.5)
@@ -332,7 +398,7 @@ function roomAt(f,spot){
  else if(spot==='garden'){x=-20.54;z=-15.67;h=-.17;t=-Math.atan2(levels[f]+1.8,9)}
  else if(['stairs','central','west'].includes(spot)){
   const c=cores[spot==='stairs'?0:spot==='central'?1:f<0?3:2]
-  x=c.mid+(f===6?.58:-.58);z=c.toe+.56;t=f===6?-.6:.24
+  x=c.mid+(f===6&&c!==roofStair?.58:-.58);z=c.toe+.56;t=f===6&&c!==roofStair?-.6:.24
  }else if(spot==='lift'){x=17.57;z=-8.66;h=-Math.PI/2}
  else if(f<0&&spot==='technical'){x=-21;z=-2;h=-2.4}
  else if(f<0&&spot==='production'){x=-14.47;z=-1.55;h=1.02;t=-.15}
@@ -381,7 +447,7 @@ function construct(){
  for(let f=-1;f<=7;f++){
   floorStarts.push(faces.length+surroundings.length)
   const y=datum(f),H=f===-1?3:5,plan=floors[f]
-  const holes=f<0||f===7?[]:cores.slice(0,f===0?2:3)
+  const holes=f<0?[]:f===7?[roofStair]:cores.slice(0,f===0?2:3)
   const underside=y-.3
   for(let h of [y,underside]){
    const c=h===y?(f<0?'#a0a3a1':'#c7c3b9'):'#eeeae1'
@@ -402,11 +468,15 @@ function construct(){
     scenery('#bab5ab',[x,-.47,z],[X,-.47,Z],[X,-.3,Z],[x,-.3,z])
    }
   }
-  if(f===7)break
+
   // Close the exposed slab edges around each stair opening.
   for(const {x,X,z,toe} of holes){
    for(const u of [x,X])scenery('#b9b5ae',[u,underside,z],[u,y,z],[u,y,toe],[u,underside,toe])
    for(const v of [z,toe])scenery('#b9b5ae',[x,underside,v],[X,underside,v],[X,y,v],[x,y,v])
+  }
+  if(f===7){
+   roofDetails((c,...pts)=>scenery('#'+c.toString(16).padStart(6,'0'),...pts))
+   break
   }
   for(let b of plan.walls){
    const {x,X,z,Z,k}=b
@@ -544,8 +614,7 @@ function construct(){
    }
    rect(end,L,0,5.00,wall);rect(end,L,0,.14,base,depth-.014)
   }
-  if(f===6)continue
-  for(let id of plan.active){
+  for(let id of (f===6?[0]:plan.active)){
    const {x,X,mid,z,land,toe}=cores[id],half=(datum(f+1)-y)/2,N=f<0?10:16
    cube(x,X,z,land,y+half-.16,y+half,'#bdb5a8')
    for(let j=0;j<2;j++){
@@ -619,7 +688,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
   const [x,y,W,H]=maps[i]||[0,0,0,0]
   return {v:p.map(([a,b,c],j)=>[a,b,c,x+.5+((j===1||j===2&&p.length===4)?W-1:0),y+.5+(j>1?H-1:0)]),m,rgb:parseInt(color.slice(1),16),has:W>0}
  })
- const office=within&&level>0&&typeof furnished!=='undefined'&&furnished?officeCPU(level):[]
+ const office=within&&level>0&&level<7&&typeof furnished!=='undefined'&&furnished?officeCPU(level):[]
  const lift=gateLift(),outsideVisible=seeStreet()
  const lower=floorStarts[firstVisibleLevel()],upper=floorStarts[index+2]??walkPrimitives.length
  for(let n=0;n<walkPrimitives.length+office.length;n++){

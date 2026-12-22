@@ -1,7 +1,7 @@
 // Orthographic cutaways from the same plan data as the pedestrian scene.
 function layerMesh(f,mode,gap){
  const pts=[],tri=[],groups=[]
- const show=mode==='single'?[f]:Array.from({length:mode==='stack'?8:f+2},(_,j)=>j-1)
+ const show=mode==='single'?[f]:Array.from({length:mode==='stack'?9:f+2},(_,j)=>j-1)
  for(const level of show){
   const {poly,walls,active}=floors[level],Y=datum(level)+(mode==='stack'?(level+1)*gap:0)
   const focus=level===f,full=mode==='cut'&&level<f
@@ -19,6 +19,13 @@ function layerMesh(f,mode,gap){
    face(top,...[a,b,c,d].map(([x,z])=>[x,H,z]))
   }
   function box(x,X,z,Z,h,H,top,light=0xc0b9aa,dark=0x928c82){block([x,z],[X,z],[X,Z],[x,Z],h,H,top,light,dark)}
+  if(level===7){
+   panels(F,[roofStair],0,deck,face)
+   roofDetails((c,...pts)=>face(c,...pts.map(([x,y,z])=>[x,y-datum(7),z])))
+   const {mid,X,toe}=roofStair
+   for(let j=0;j<12;j++)box(mid,X,toe-(j+1)*.18,toe-j*.18,-.17-j*.16,-.01-j*.16,0xc0894d)
+   continue
+  }
   const slab=level===0?[...F.slice(0,2),[25.02,-4.15],[12.53,-4.15],[12.53,2.052],...F.slice(4)]:poly
   panels(slab,level<0?[]:cores.slice(0,level?3:2),0,deck,face)
   slab.forEach((a,i)=>side(a,slab[(i+1)%slab.length],-.3,0,edge))
@@ -89,7 +96,7 @@ function installLayers(){
  const screen=$('layers'),canvas=$('layerCanvas'),ctx=canvas.getContext('2d'),buttons=$('layerLevels')
  let selected=0,mode='single',angle=-.38,tilt=.96,mag=1,ox=0,oy=0,mesh,frame,raf,timer
  const gap=$('layerGap'),touch=new Map()
- const label=f=>f<0?'Подвал':(f+1)+' этаж'
+ const label=f=>f===7?'Кровля':f<0?'Подвал':(f+1)+' этаж'
  function paintLayers(fast=false){
   if(screen.hidden)return
   screen.dataset.view=[selected,mode,+gap.value,Number(furnished),angle,tilt,mag,ox,oy].map(n=>typeof n==='number'?+n.toFixed(4):n).join(',')
@@ -103,10 +110,11 @@ function installLayers(){
    if(selected<0)labels.splice(0,1,[-2,-19,'Паркинг · 22 места'],[-26,-8,'Техническое помещение'],[18,-1,'Пандус'],[-34,5,'Лестница'])
    if(selected===0)labels.unshift([18,-11.6,'Холл'])
    if(selected>=0)labels.push([-25.5,14,'Санузлы'],[-27,4,'Лестница'])
+   if(selected===7)labels.splice(0,labels.length,[13.8,-14,'Спуск на 7 этаж'])
    const visible=[]
    ctx.save();ctx.scale(ratio,ratio);ctx.textAlign='center';ctx.font='12px Arial'
    for(let [x,z,text] of labels){
-    const [X,Z]=frame.at(x,datum(selected)+.8,z).map(a=>a/ratio)
+    const [X,Z]=frame.at(x,datum(selected)+.8,z).map((a,i)=>a/ratio-(selected===7&&i===1?34:0))
     const L=ctx.measureText(text).width/2+7
     if(X<L||Z<11||X+L>canvas.clientWidth||Z+11>canvas.clientHeight||visible.some(([u,v,l])=>Math.abs(X-u)<L+l+3&&Math.abs(Z-v)<24))continue
     visible.push([X,Z,L]);ctx.fillStyle='#173d35e8';ctx.beginPath();ctx.roundRect(X-L,Z-10,L*2,20,8);ctx.fill()
@@ -122,17 +130,18 @@ function installLayers(){
  }
  function resetView(){angle=-.38;tilt=mode==='stack'?.32:mode==='cut'?.65:.96;mag=1;ox=oy=0}
  function update(){
-  $("officeLayer").hidden=selected<1;$("officeLayer").onclick=()=>{setOffice(!furnished);update()}
+  $("officeLayer").hidden=selected<1||selected===7;$("officeLayer").onclick=()=>{setOffice(!furnished);update()}
   $("layers").dataset.floor=selected
   $('layerLabel').textContent=label(selected)+' · '+(selected<0?'−':'+')+Math.abs(datum(selected)).toFixed(2).replace('.',',')+' м'+(selected<0?' · 1 931,8 м²':'')
+  $('layerVisit').textContent=selected===7?'На кровлю →':'На этаж →'
   $('layerGapRow').hidden=mode!=='stack'
   $('layerHint').textContent=mode==='stack'?'Нажмите на этаж, чтобы открыть его':mode==='cut'?'Показаны выбранный этаж и все уровни ниже':'Охра — лестницы · Синий — лифт'
   for(let b of buttons.children)b.setAttribute('aria-pressed',+b.dataset.level===selected)
   for(let b of screen.querySelectorAll('[data-section]'))b.setAttribute('aria-pressed',b.dataset.section===mode)
   mesh=null;refresh()
  }
- for(let f=-1;f<=6;f++){
-  const b=document.createElement('button');b.textContent=f<0?'−1':f+1;b.dataset.level=f;b.title=label(f);b.setAttribute('aria-label',label(f))
+ for(let f=-1;f<=7;f++){
+  const b=document.createElement('button');b.textContent=f===7?'К':f<0?'−1':f+1;b.dataset.level=f;b.title=label(f);b.setAttribute('aria-label',label(f))
   b.onclick=()=>{selected=f;update()};buttons.append(b)
  }
  for(let b of screen.querySelectorAll('[data-section]'))b.onclick=()=>{mode=b.dataset.section;resetView();update()}
@@ -177,7 +186,7 @@ function installLayers(){
  window.addEventListener('keydown',e=>{
   if(screen.hidden)return
   if(e.key==='Escape')closeLayers()
-  if(e.target!==gap&&['ArrowDown','ArrowUp'].includes(e.key)){selected=Math.min(6,Math.max(-1,selected+(e.key==='ArrowUp'?1:-1)));update()}
+  if(e.target!==gap&&['ArrowDown','ArrowUp'].includes(e.key)){selected=Math.min(7,Math.max(-1,selected+(e.key==='ArrowUp'?1:-1)));update()}
  },true)
  if(location.hash.startsWith('#layers')){
   const [level,m,g,on,...a]=(location.hash.replaceAll('_','').split('/')[1]||'').split(',')

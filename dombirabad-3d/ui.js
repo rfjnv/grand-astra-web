@@ -60,5 +60,5 @@ setInterval(()=>{
 lookPad.addEventListener('pointermove',e=>{
  if(e.pointerType!=='mouse'||document.pointerLockElement)return
  const f=storey(),down=e.clientY>innerHeight*.5+Math.tan(walker.tilt)*Math.min(innerHeight*.60,innerWidth*.80)
- lookPad.title=indoor()&&f>0&&down&&!furnished?'Высота до перекрытия 5,0 м · Основной шаг колонн 6 м':''
+ lookPad.title=indoor()&&f>0&&f<7&&down&&!furnished?'Высота до перекрытия 5,0 м · Основной шаг колонн 6 м':''
 })

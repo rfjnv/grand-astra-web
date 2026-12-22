@@ -60,7 +60,7 @@ for(const b of items.filter(b=>b.glass)){
 }
 function setOffice(on){
  furnished=on
- if(walking&&indoor()&&storey()>0&&on&&officeHit(walker.x,walker.z))roomAt(storey(),'lift')
+ if(walking&&indoor()&&storey()>0&&storey()<7&&on&&officeHit(walker.x,walker.z))roomAt(storey(),'lift')
  for(const el of document.querySelectorAll('[data-office]')){
   el.textContent=on?'С мебелью · Концепт':'Пусто · Добавить мебель'
   el.setAttribute('aria-pressed',on)

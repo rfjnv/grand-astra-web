@@ -41,11 +41,11 @@ function drawMap(){
  c.beginPath();c.moveTo(0,0);c.arc(0,0,13,-Math.PI/2-ang,-Math.PI/2+ang);c.closePath();c.fillStyle='#1561ce60';c.fill()
  c.beginPath();c.arc(0,0,8/zoom,0,7);c.fillStyle='#145bb3';c.fill();c.strokeStyle='#fff';c.lineWidth=3/zoom;c.stroke();c.restore()
  c.translate(32,34);c.rotate(+north.value*Math.PI/180-a);c.fillStyle='#164d40';c.font='bold 24px Arial';c.fillText('С',-9,-9);c.beginPath();c.moveTo(0,-6);c.lineTo(-9,16);c.lineTo(0,11);c.lineTo(9,16);c.fill()
- const txt=onDescent()?'Пандус · '+(walker.height-1.68).toFixed(2).replace('.',',')+' м':inside?(f<0?'Подвал':(f+1)+' этаж')+' · '+(f>=0?'+':'')+datum(f).toFixed(2).replace('.',','):'Участок'
+ const txt=onDescent()?'Пандус · '+(walker.height-1.68).toFixed(2).replace('.',',')+' м':inside?(f<0?'Подвал':f===7?'Кровля':(f+1)+' этаж')+' · '+(f>=0?'+':'')+datum(f).toFixed(2).replace('.',','):'Участок'
  if($('mapText').textContent!==txt)$('mapText').textContent=txt
 }
 function movePoint(x,z,f,inside){
- if(inside?(!inPlan(x,z,floors[f].poly)||blocked(f,x,z)||stairs(x,z)||f<=0&&x>12.42&&z> -4.39):!outsideOK(x,z))return false
+ if(inside?(!inPlan(x,z,floors[f].poly)||blocked(f,x,z)||(f!==7&&stairs(x,z))||f<=0&&x>12.42&&z> -4.39):!outsideOK(x,z))return false
  clearMovement()
  const go=()=>{Object.assign(walker,{x,z,height:1.68+(inside?datum(f):outsideHeight(x,z)),tilt:-.12});drawWalk()}
  if(reduced.matches)go()
@@ -91,8 +91,8 @@ function drawFloor(c,f,overlay,mini=false){
  if(f<=0){c.fillStyle='#b9945c55';c.beginPath();c.moveTo(12.63,-4.1);c.lineTo(24.82,-4.1);c.lineTo(28,1.03);c.lineTo(12.63,1.85);c.closePath();c.fill()}
 }
 function renderPlan(){
- const f=+$('mapFloor').value,n=Math.min(f+1,4),img=sheets[n],overlay=f>=0&&$('underlay').checked
- $('underlay').parentElement.hidden=f<0
+ const f=+$('mapFloor').value,n=Math.min(f+1,4),img=sheets[n],overlay=f>=0&&f<7&&$('underlay').checked
+ $('underlay').parentElement.hidden=f<0||f===7
  $('sheetNum').textContent=f<0?'Паркинг · 22 места · 906 м²':''
  const [x,z,w,h]=extent(f),c=planCanvas.getContext('2d')
  planCanvas.width=26*w;planCanvas.height=26*h
@@ -120,16 +120,25 @@ planCanvas.onclick=e=>{
  const f=+$('mapFloor').value,[a,b,w,h]=extent(f),r=planCanvas.getBoundingClientRect()
  const x=a+(e.clientX-r.left)*w/r.width,z=b+(e.clientY-r.top)*h/r.height
  if(!movePoint(x,z,f,true)){$('planHelp').textContent='Выберите свободное место на плане.';return}
- roomSpot='production';$('spotChoice').value='production';planDlg.close()
+ roomSpot=f===7?'stairs':'production';$('spotChoice').value=roomSpot;planDlg.close()
 }
 function allowedSpot(f,spot){
+ if(f===7)return spot==='stairs'
  if(f<0)return ['stairs','central','west','production','technical','lift','ramp'].includes(spot)
  if(spot==='ramp'||spot==='technical')return false
  return spot!=='hall'||f===0
 }
+$('yard').onclick=()=>{
+ const t=yardLink()
+ if(!t)return
+ clearMovement();yardTransfer(t);roomSpot=t.spot||'hall';$('spotChoice').dataset.floor='';drawWalk()
+}
 function updateFloor(){
+ const link=yardLink()
+ $('yard').hidden=!link
+ if(link)$('yard').textContent=link.label
  const inside=indoor(),f=storey(),on=stairs(walker.x,walker.z)
- $("officeWalk").hidden=!inside||f<1
+ $("officeWalk").hidden=!inside||f<1||f===7
  document.body.classList.toggle('inside',inside)
  $('floorPanel').hidden=!inside||onDescent()
  $('levelHint').hidden=$('outdoors').hidden=!inside
@@ -139,29 +148,30 @@ function updateFloor(){
   $('levelHint').hidden=false
   $('levelHint').textContent=gateLift()>=2.48?'Пройдите вперёд к спуску':'Подойдите к воротам — они откроются'
  }
- $('liftRide').hidden=!inside||Math.hypot(walker.x-16.4,walker.z+8.66)>1.65
+ $('liftRide').hidden=!inside||f===7||Math.hypot(walker.x-16.4,walker.z+8.66)>1.65
  if(inside){
   $('floorChoice').value=f
   if($('spotChoice').dataset.floor!==String(f)){
+   $('spotChoice').querySelector('[value="stairs"]').textContent=f===7?'Спуск на 7 этаж':f===6?'На кровлю':'Лестница у входа'
    $('spotChoice').querySelector('[value="production"]').textContent=f<0?'Паркинг':'Основной зал'
    for(const option of $('spotChoice').options)option.hidden=option.disabled=!allowedSpot(f,option.value)
    $('spotChoice').dataset.floor=f
-   if(!allowedSpot(f,roomSpot))roomSpot='production'
+   if(!allowedSpot(f,roomSpot))roomSpot=f===7?'stairs':'production'
    $('spotChoice').value=roomSpot
   }
   const height=walker.height-1.68
-  const msg=(onDescent()?'Пандус в подвал':on?'Лестница':f<0?'Подвал':f===0?'Первый этаж':'Этаж '+(f+1))+' · '+(height>=0?'+':'')+height.toFixed(2).replace('.',',')+' м'
+  const msg=(onDescent()?'Пандус в подвал':on?'Лестница':f<0?'Подвал':f===7?'Кровля':f===0?'Первый этаж':'Этаж '+(f+1))+' · '+(height>=0?'+':'')+height.toFixed(2).replace('.',',')+' м'
   if($('levelHint').textContent!==msg)$('levelHint').textContent=msg
  }
 }
 function visit(f,spot){
- if(!allowedSpot(f,spot))spot='production'
+ if(!allowedSpot(f,spot))spot=f===7?'stairs':'production'
  clearMovement();roomSpot=spot;roomAt(f,spot);$('spotChoice').value=spot;drawWalk()
 }
 $('spotChoice').onchange=e=>visit(storey(),e.target.value)
 $('floorChoice').onchange=e=>visit(+e.target.value,roomSpot)
 $('liftRide').onclick=()=>{
- clearMovement();show('<article><h2>Лифт</h2><p>Быстрый переход к лифту на выбранном этаже</p>'+Array.from($('floorChoice').options,o=>'<button class="row" data-lift="'+o.value+'">'+o.textContent+' · '+datum(+o.value).toFixed(2).replace('.',',')+' м</button>').reverse().join('')+'</article>')
+ clearMovement();show('<article><h2>Лифт</h2><p>Быстрый переход к лифту на выбранном этаже</p>'+Array.from($('floorChoice').options).filter(o=>o.value!=='7').map(o=>'<button class="row" data-lift="'+o.value+'">'+o.textContent+' · '+datum(+o.value).toFixed(2).replace('.',',')+' м</button>').reverse().join('')+'</article>')
  for(let b of modal.querySelectorAll('[data-lift]'))b.onclick=()=>{modal.close();visit(+b.dataset.lift,'lift')}
 }
 $('enterHall').onclick=()=>visit(0,'hall')
@@ -270,6 +280,7 @@ window.addEventListener('keydown',e=>{
  if(e.repeat)return
  if(e.code==='KeyM')return $('floorPlanBtn').click()
  if(e.code==='KeyE'){
+  if(!$('yard').hidden){if(document.pointerLockElement)document.exitPointerLock();$('yard').click();return}
   if(!$('liftRide').hidden){if(document.pointerLockElement)document.exitPointerLock();$('liftRide').click()}
   else if(!indoor()&&!$('entryPanel').hidden)visit(0,'hall')
   else if(storey()===0)jumpTo('door')

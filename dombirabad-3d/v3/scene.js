@@ -2,10 +2,10 @@ import {atmosphere,lighting} from '../studio/atmosphere.js'
 import {finishes,streetscape,house} from '../studio/district.js'
 // Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
 import {vehicles} from '../studio/vehicles.js'
-import {promenade} from './promenade.js'
+import {promenade} from './promenade.js?v=route1'
 import * as T from '../studio/three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
-import {buildLevels} from './levels.js?v=garage1'
+import {buildLevels} from './levels.js?v=route1'
 const points=new Map(),tour=promenade(request,points)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
@@ -232,7 +232,7 @@ for(const mat of [materials.glass,materials.warm]){
 for(let i=0;i<faces.length;i++){
  if(i===trees[0][0])i=treeEnd
  const [g,c,p,m]=faces[i]
- if(m===5)continue
+ if(m===5||g==='roof')continue
  let key='stone',tone=c
  if(m===1||m===2){
   key=m===2||rand()<.29?'warm':'glass'
@@ -249,6 +249,8 @@ for(let i=0;i<faces.length;i++){
  else if(color(c).r<.13)key='metal'
  polygon(key,tone,p)
 }
+panels(F,[roofStair],datum(7),'#d9d6cc',(tone,...p)=>polygon('stone',tone,p))
+roofDetails((tone,...p)=>polygon('stone',tone,p),false)
 const cars=obstacles.filter(([x,z])=>bays.some(([u,v])=>x===u&&z===v))
 vehicles(polygon,cars)
 function tile(x,z,w,d,y,c,key='town'){
@@ -496,7 +498,7 @@ function say(msg){
 }
 function save(){
  clearTimeout(saveTimer)
- const pose=tour.active?[walker.x,walker.z,walker.heading,walker.tilt]:state
+ const pose=tour.active?[walker.x,walker.z,walker.heading,walker.tilt,walker.height]:state
  const values=pose.map(n=>+n.toFixed(4)).join(',')
  history.replaceState(null,'','#'+[mode,level,cut,time,+furnished,view,values].join('/'))
 }
@@ -543,6 +545,7 @@ function planPose(){
  return [a,p,dist/Math.max(1,1.16/camera.aspect),center.x,center.y,center.z]
 }
 function sync(){
+ $('yard').hidden=true
  const plans=mode==='plans',room=mode==='room',isolated=frame()
  document.body.classList.toggle('plans',plans)
  $('orbit').setAttribute('aria-pressed',mode==='orbit')
@@ -550,7 +553,7 @@ function sync(){
  $('walk').setAttribute('aria-pressed',tour.active)
  $('walk').textContent=room?'К плану':tour.active?'К обзору':'Прогулка'
  $('label').textContent=title(level)+' · '+(level>=0?'+':'')+datum(level).toFixed(2).replace('.',',')+' м'
- $('help').textContent=room?'Прогулка':cut==='stack'?'Выберите этаж':'Нажмите на план для входа'
+ $('help').textContent=room?(level===7?'Спуск у шахты':level===6?'На кровлю — по лестнице у лифта':'Прогулка'):cut==='stack'?'Выберите этаж':'Нажмите на план для входа'
  $('furn').hidden=level<=0||level===7
  $('enter').hidden=room
  $('enter').textContent=level===7?'На кровлю →':level<0?'В подвал →':'На этаж →'
@@ -593,7 +596,7 @@ function switchTo(next,pose){
  if(next==='room'){
   const at=pose||spot()
   const f=level
-  tour.toggle(true,{y:datum(f),valid:(x,z)=>model.valid(f,x,z)})
+  tour.toggle(true,{valid:accessible})
   Object.assign(walker,{x:at[0],z:at[1],heading:at[2]??Math.atan2(-at[0]-4,at[1]+6),tilt:at[3]??-.09,height:datum(f)+1.68})
  }else if(next==='walk'){
   tour.toggle(true)
@@ -624,6 +627,8 @@ function change(next,pose){
  },delay+190)
 }
 function spot(){
+ if(level===6)return [13.2,-12.26,0,.24]
+ if(level===7)return [14.38,-11.05,0,-.52]
  if(level<0)return [-14.47,-1.55,1.02,-.15]
  return model.spawn(level,level===0?21:-3,level===0?-6.5:-10)||model.spawn(level,8,-6)
 }
@@ -648,6 +653,12 @@ $('levels').onclick=()=>{if(mode!=='plans')change('plans')}
 $('orbit').onclick=()=>{if(mode!=='orbit')change('orbit')}
 $('walk').onclick=()=>change(({orbit:'walk',plans:'room',room:'plans',walk:'orbit'})[mode])
 $('enter').onclick=()=>change('room')
+$('yard').onclick=()=>{
+ const t=yardLink()
+ if(!t)return
+ yardTransfer(t);level=storey();planView=null
+ switchTo(t.spot?'room':'walk',[walker.x,walker.z,walker.heading,walker.tilt])
+}
 $('inside').onclick=e=>{e.preventDefault();level=0;planView=null;change('room',[21.15,-6.53,-1.01,-.02])}
 $('furn').onclick=()=>{
  furnished=!furnished
@@ -689,7 +700,21 @@ function render(){
  const ratio=camera.aspect
  camera.near=tour.active?.055:.32
  camera.fov=tour.active?(ratio<1?79:63):39
- if(tour.active)tour.update(camera)
+ if(tour.active){
+  tour.update(camera)
+  if(mode==='room'){
+   if(!indoor()){
+    const pose=[walker.x,walker.z,walker.heading,walker.tilt]
+    switchTo('walk',pose)
+    walker.height=outsideHeight(pose[0],pose[1])+1.68
+   }else if(level!==storey()){
+    level=storey();planView=null;sync()
+   }
+  }
+  const link=yardLink()
+  $('yard').hidden=!link
+  if(link)$('yard').textContent=link.label
+ }
  else{
   const [a,p,r,x,y,z]=state
   const distance=r*Math.max(1,(mode==='plans'?1.16:.88)/ratio)
@@ -782,7 +807,17 @@ const restore=initial[6]?.split(',').map(Number)||[]
 const finite=restore.every(v=>Number.isFinite(v)&&Math.abs(v)<1000)
 if(initial[0]==='room'||initial[0]==='walk'){
  const valid=initial[0]==='room'?model.valid(level,...restore):tour.valid(...restore)
- switchTo(initial[0],finite&&restore.length===4&&valid?restore:null)
+ const [x,z,a,t,y]=restore
+ const flight=initial[0]==='room'&&finite&&restore.length===5&&Math.abs(y-1.68-datum(level))<=2.66&&
+  (floors[level].active.some(i=>i!==3&&cores[i]===stairs(x,z))||level<1&&x>=descent.foot&&z>descent.left&&z<descent.right)
+ switchTo(initial[0],finite&&[4,5].includes(restore.length)&&(valid||flight)?restore:null)
+ if(flight){
+  walker.height=y
+  if(storey()!==level||Math.abs(elevation(x,z)+1.68-y)>.03){
+   const [a,b]=spot()
+   Object.assign(walker,{x:a,z:b,height:datum(level)+1.68})
+  }
+ }
 }else{
  if(initial[0]==='plans'){mode='plans';slice.constant=datum(level)+1.42}
  if(finite&&restore.length===6&&restore[2]>=10&&restore[2]<=440)state=restore
