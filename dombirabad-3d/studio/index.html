@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Домбирабад · Студия 3D · Grand Astra</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#d3d4cd;color:#173930;font:14px Arial,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,aside,#status{position:fixed;display:flex;align-items:center;gap:6px}
+header{left:4%;right:4%;top:max(4%,env(safe-area-inset-top));justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}.brand{display:flex;align-items:center;background:#111;border-radius:8px;padding:7px 13px;gap:9px;font-size:11px}
+.brand span{background:url(../Grand-Astra-1.webp) no-repeat;width:2.65em;height:4em;background-size:13em;background-position:center 31.8%}
+.brand span+span{width:13.9em;height:1.3em;background-size:19.2em;background-position:center 62%}
+a,nav,aside,#status{background:#fffdf6ee;box-shadow:0 3px 16px #15180724;backdrop-filter:blur(14px);border-radius:30px}
+button,a{appearance:none;border:0;text-decoration:none;color:inherit;font:inherit;white-space:nowrap;background-color:transparent;padding:0 16px;height:42px;cursor:pointer;border-radius:28px}
+a{display:flex;align-items:center;background-color:#fffdf6ee;padding:0 20px}button:hover,a:hover{background-color:#edeae1}
+nav{display:flex;padding:4px}button[aria-pressed=true]{background:#17463b;color:white}
+footer{bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:12px}
+aside{right:4%;top:50%;transform:translateY(-50%);flex-direction:column;padding:4px;gap:1px}
+aside button{font-size:21px;width:42px;padding:0}#status{top:50%;left:50%;transform:translate(-50%,-50%);padding:17px 23px;text-align:center;line-height:1.5}
+[hidden]{display:none!important}
+@media(max-width:780px){footer{flex-direction:column;gap:7px;bottom:max(12px,env(safe-area-inset-bottom))}button,a{padding:0 12px;font-size:13px}.brand{font-size:7px}aside{right:10px;top:auto;bottom:128px;transform:none}aside button{width:37px;height:38px}}
+@media(max-height:550px){footer{flex-direction:row;bottom:5px;gap:5px}button{font-size:12px;padding:0 8px;height:35px}aside{bottom:58px}.brand{font-size:7px}}
+</style></head>
+<body><canvas aria-label="Домбирабад. Перетащите для поворота, прокрутите для приближения"></canvas>
+<header><div class="brand" aria-label="Grand Astra"><span></span><span></span></div><a href="../#real/2,2.1251,43.5,1,0">← К реализму</a></header>
+<div id="status" role="status">Готовим вид на Домбирабад…</div>
+<aside><button aria-label="Приблизить">+</button><button aria-label="Исходный вид">↺</button><button aria-label="Отдалить">−</button></aside>
+<footer><nav aria-label="Ракурс" id="views"><button>Фасад</button><button>Вход</button><button>Двор</button><button>Сверху</button></nav>
+<nav aria-label="Освещение" id="lights"><button>Утро</button><button>День</button><button>Закат</button><button>Ночь</button></nav></footer>
+<script src="../geometry.js"></script><script src="../mesh.js"></script>
+<script type="module">
+import('./scene.js').catch(e=>{
+ console.error(e)
+ const status=document.querySelector('#status')
+ status.hidden=false
+ status.innerHTML='Студия недоступна. Проверьте поддержку WebGL 2.<a href="../#real">Открыть прежнюю версию</a>'
+})
+</script></body></html>

@@ -139,6 +139,7 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 #liftRide{background:#204d40!important;color:white!important}
 #roomBar #levelHint{max-width:94vw;text-align:center;white-space:normal}
 @media(max-width:540px){#roomBar #floorChoice{max-width:25vw}#floorDialog{padding:10px}#floorDialog h2{font-size:19px}}
+@media(max-width:560px){#realView .realHead .identity{display:none}}
 </style><body>
 <div id="loading"></div><canvas id="view"></canvas><canvas id="sunCanvas" hidden></canvas><div id="pins"></div><img id="render" hidden  alt="Домбирабад · расчётный вид с улицы">
 <header><button class="identity" aria-label="Grand Astra — открыть логотип" aria-haspopup="dialog"><span></span><span></span></button><button class="pill" id="list" data-icon="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5">Детали</button></header>
@@ -222,7 +223,7 @@ canvas{cursor:grab}canvas:active{cursor:grabbing}
 <button id="realBtn" hidden></button>
 <dialog id="realView" aria-label="Реализм · Экстерьер">
  <canvas id="realCanvas" aria-label="Обзор здания на 360 градусов"></canvas>
- <div class="realHead"><div class="identity" aria-label="Grand Astra"><span></span><span></span></div><button id="realExit">К макету　×</button></div>
+ <div class="realHead"><div class="identity" aria-label="Grand Astra"><span></span><span></span></div><a href="./studio/" style="pointer-events:auto;margin-left:auto;margin-right:8px;background:#fff4de;color:#463419;padding:14px;border-radius:27px;text-decoration:none;font-size:13px">Студия 3D ↗</a><button id="realExit">К макету　×</button></div>
  <div id="realWait" role="status">Настраиваем свет…</div>
  <div class="realZoom"><button aria-label="Приблизить">+</button><button aria-label="Исходный ракурс">↺</button><button aria-label="Отдалить">−</button></div>
  <div class="realBase">

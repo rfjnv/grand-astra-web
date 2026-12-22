@@ -1,0 +1,339 @@
+// Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
+import * as T from './three.js'
+const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
+const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+renderer.shadowMap.autoUpdate=false
+renderer.toneMapping=T.ACESFilmicToneMapping
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.35,580)
+const {sin,cos,PI}=Math
+let seed=876
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+const color=c=>new T.Color(c)
+const skyMap=await new T.TextureLoader().loadAsync('../skyline.webp')
+skyMap.colorSpace=T.SRGBColorSpace
+skyMap.wrapS=T.MirroredRepeatWrapping
+const env=skyMap.clone()
+env.mapping=T.EquirectangularReflectionMapping
+env.needsUpdate=true
+scene.environment=env
+const sky=new T.Mesh(new T.SphereGeometry(370,48,28),new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,uniforms:{photo:{value:skyMap},tint:{value:new T.Color()},high:{value:new T.Color()},sun:{value:new T.Vector3()},night:{value:0}},
+ vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`
+ varying vec3 dir;uniform sampler2D photo;uniform vec3 tint,high,sun;uniform float night;
+ void main(){
+ vec3 d=normalize(dir);
+ float u=atan(d.x,d.z)*.63662+.82;
+ vec3 c=texture2D(photo,vec2(u,clamp(.63+d.y*1.12,.01,.99))).rgb*tint;
+ c=mix(c,high,smoothstep(.06,.29,d.y));
+ float a=max(dot(d,sun),0.);
+ c+=mix(vec3(1.,.68,.35),vec3(.59,.74,1.),night)*(pow(a,260.)*.38+smoothstep(.99983,.99988,a)*3.);
+ gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`
+}))
+scene.add(sky)
+const sun=new T.DirectionalLight(),fill=new T.HemisphereLight()
+sun.castShadow=true
+sun.shadow.mapSize.setScalar(innerWidth<700?1024:2048)
+Object.assign(sun.shadow.camera,{left:-52,right:52,bottom:-52,top:52,near:1,far:200})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.normalBias=.035
+sun.shadow.bias=-.00017
+scene.add(sun,sun.target,fill)
+// Local stone, road and turf relief in metre-based UV coordinates.
+function grain(scale){
+ const bytes=new Uint8Array(256*256)
+ for(let i=0;i<bytes.length;i++)bytes[i]=95+rand()*60+10*sin(i*.02454+sin((i>>8)*.098))
+ const tex=new T.DataTexture(bytes,256,256,T.RedFormat)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.repeat.setScalar(scale)
+ tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipMapLinearFilter
+ tex.generateMipmaps=true;tex.needsUpdate=true
+ return tex
+}
+const materials={},batches={}
+function material(key,props){
+ materials[key]=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,...props})
+ batches[key]={position:[],color:[],uv:[]}
+}
+material('stone',{roughness:.8,bumpMap:grain(.63),bumpScale:.012})
+material('road',{roughness:.91,bumpMap:grain(.4),bumpScale:.035})
+material('grass',{roughness:1,bumpMap:grain(1.3),bumpScale:.047})
+material('metal',{roughness:.38,metalness:.42})
+material('cars',{roughness:.23,metalness:.38})
+material('glass',{roughness:.105,metalness:.76,envMapIntensity:1.55})
+material('warm',{roughness:.18,metalness:.72,envMapIntensity:1.4})
+material('town',{roughness:.88})
+// Keep texture scale tied to the model, and wash the entry piers at night.
+for(const key of ['stone','road','grass']){
+ const mat=materials[key]
+ mat.customProgramCacheKey=()=>key
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.dusk=sky.material.uniforms.night
+  shader.vertexShader='varying vec3 worldPt;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldPt=position;')
+  shader.fragmentShader='varying vec3 worldPt;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 p=worldPt;
+   float grain=fract(sin(dot(floor(p*83.),vec3(67.13,13.17,36.27)))*3675.);
+   float patches=sin(p.x*1.3+cos(p.z))*sin(p.z*.91+p.x*.32);
+   ${key==='stone'?`
+   outgoingLight*=.975+.05*grain;
+   vec2 delta=p.xz-vec2(17.734,-16.35);
+   float u=dot(delta,vec2(.513,.859));
+   float offset=abs(dot(delta,vec2(.859,-.513)));
+   if(offset<.86&&u>0.&&u<20.4){
+    float edge=min(min(abs(u-1.16),abs(u-6.88)),min(abs(u-13.46),abs(u-19.3)));
+    float h=abs(p.y-2.33);
+    float wash=exp(-edge*edge/(.035+.105*h*h)-h*.68);
+    float band=exp(-abs(p.y-5.04)*3.4);
+    outgoingLight+=vec3(1.,.57,.25)*dusk*(wash*.84+band*.57);
+   }
+   `:`
+   outgoingLight*=.91+grain*.18+patches*${key==='grass'?'.16':'.045'};
+   `}
+   #include <opaque_fragment>
+  `)
+ }
+}
+function polygon(key,c,pts){
+ const data=batches[key],rgb=color(c)
+ const v=pts.map(p=>new T.Vector3(...p))
+ const n=new T.Triangle(...v.slice(0,3)).getNormal(new T.Vector3())
+ for(let i=2;i<v.length;i++)for(const j of [0,i-1,i]){
+  const {x,y,z}=v[j]
+  data.position.push(x,y,z)
+  data.color.push(rgb.r,rgb.g,rgb.b)
+  data.uv.push(Math.abs(n.y)>.7?x:x*n.z-z*n.x,Math.abs(n.y)>.7?z:y)
+ }
+}
+// Sample the original panorama at the reflected viewing direction before tone mapping.
+for(const mat of [materials.glass,materials.warm]){
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.city={value:skyMap}
+  shader.uniforms.dusk=sky.material.uniforms.night
+  shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npane=position;')
+  shader.fragmentShader='varying vec3 pane;uniform sampler2D city;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 ray=normalize(pane-cameraPosition);
+   vec3 N=inverseTransformDirection(normal,viewMatrix);
+   vec3 ref=reflect(ray,N);
+   vec2 lookup=vec2(atan(ref.x,ref.z)*.63662+.82,clamp(.56+ref.y*.67-pane.y*.001,.05,.97));
+   float fresnel=pow(1.-abs(dot(ray,N)),3.);
+   vec3 greenery=texture2D(city,lookup).rgb;
+   outgoingLight=outgoingLight*.79+(greenery*(.24+.39*fresnel)+vec3(.012,.019,.026))*(1.-.93*dusk);
+   #include <opaque_fragment>
+  `)
+ }
+}
+for(let i=0;i<faces.length;i++){
+ if(i===trees[0][0])i=treeEnd
+ const [g,c,p,m]=faces[i]
+ if(m===5)continue
+ let key='stone',tone=c
+ if(m===1||m===2){
+  key=m===2||rand()<.29?'warm':'glass'
+  tone=rand()<.5?'#707b83':'#596973'
+ }else if(g==='vehicles')key='cars'
+ else if(c===lawn)key='grass'
+ else if(g==='landscape'||g==='site')key='road'
+ else if(color(c).r<.13)key='metal'
+ polygon(key,tone,p)
+}
+function tile(x,z,w,d,y,c,key='town'){
+ polygon(key,c,[[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]])
+}
+tile(-79,-79,158,158,-.46,'#708151','grass')
+for(const [a,b] of [[-82,-18],[23,71]]){
+ for(const [l,r,c] of [[0,1.8,'#cec8b8'],[1.8,10.2,'#65676a'],[10.2,11.7,'#d6d1c2']])
+  polygon('road',c,[street(a,-.325,l),street(a,-.325,r),street(b,-.325,r),street(b,-.325,l)])
+ for(let k=a;k<b;k+=4)polygon('road','#eeeae0',[street(k,-.31,5.95),street(k,-.31,6.05),street(k+1.7,-.31,6.05),street(k+1.7,-.31,5.95)])
+}
+for(const [l,r] of [[-56,-18],[23,52]]){
+ polygon('road','#b6b3a2',[street(l,-.335,-4),street(l,-.335,0),street(r,-.335,0),street(r,-.335,-4)])
+}
+const plantLater=[]
+for(let j=-45;j<55;j+=7){
+ const [x,,z]=street(j,0,14)
+ if(j< -3||j>25)plantLater.push([x,z,9])
+}
+// Low-rise, illustrative neighbourhood beyond the surveyed parcel.
+for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+ const x=i*16+rand()*4,z=j*16+rand()*4
+ if(Math.hypot(x,z)<49||Math.hypot(x,z)>59||doorCoordsLocal(x,z)>-10)continue
+ const w=8+rand()*5,d=7+rand()*5,h=4+Math.floor(rand()*3)*3
+ const c=['#e8d6bb','#d0c3ae','#d7d0c7'][Math.floor(rand()*3)]
+ const roof=['#898889','#9d9084','#978177'][Math.floor(rand()*3)]
+ const ring=[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]
+ for(let k=0;k<4;k++){
+  const [a,b]=ring[k],[u,v]=ring[(k+1)%4]
+  polygon('town',c,[[a,-.5,b],[u,-.5,v],[u,h,v],[a,h,b]])
+  polygon('town',roof,[[a,h,b],[u,h,v],[x+w/2,h+1.9,z+d/2]])
+  for(let t=.2;t<1;t+=.3)for(let y=1;y<h-1;y+=3){
+   const point=(s,Y)=>[a+s*(u-a)+(v-b)*.003,Y,b+s*(v-b)-(u-a)*.003]
+   polygon('town','#535b5e',[point(t,y),point(t+.115,y),point(t+.115,y+1.6),point(t,y+1.6)])
+  }
+ }
+}
+function doorCoordsLocal(x,z){return (x-F[1][0])*edges[1].b-(z-F[1][1])*edges[1].a}
+for(const [key,data] of Object.entries(batches)){
+ const geo=new T.BufferGeometry()
+ for(const [name,values] of Object.entries(data)){
+  geo.setAttribute(name,new T.Float32BufferAttribute(values,name==='uv'?2:3))
+  values.length=0
+ }
+ geo.computeVertexNormals()
+ const mesh=new T.Mesh(geo,materials[key])
+ mesh.castShadow=key!=='road'&&key!=='grass'
+ mesh.receiveShadow=true
+ scene.add(mesh)
+}
+// Clustered foliage with transparent leaf silhouettes, branching trunks and contact shade.
+function paint(fn){
+ const c=document.createElement('canvas');c.width=c.height=256
+ fn(c.getContext('2d'))
+ const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace
+ return texture
+}
+const twigs=paint(ctx=>{
+ for(let k=0;k<12;k++){
+  const a=rand()*PI*2
+  ctx.save();ctx.translate(128,128);ctx.rotate(a)
+  ctx.strokeStyle='#826c49';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,90);ctx.stroke()
+  for(let j=0;j<23;j++){
+   const v=145+rand()*110
+   ctx.fillStyle='rgb('+v+','+v+','+v+')'
+   ctx.beginPath();ctx.ellipse((rand()-.5)*49,rand()*95,5+rand()*4,10+rand()*9,rand()*PI,0,PI*2);ctx.fill()
+  }
+  ctx.restore()
+ }
+})
+const shade=paint(ctx=>{
+ const grad=ctx.createRadialGradient(128,128,0,128,128,128)
+ grad.addColorStop(0,'#120f09b0');grad.addColorStop(.45,'#1a180f58');grad.addColorStop(1,'#15140800')
+ ctx.fillStyle=grad;ctx.fillRect(0,0,256,256)
+})
+const branches=[],leaves=[],shades=[],obj=new T.Object3D()
+function instance(list,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+ obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(rx,ry,rz)
+ obj.updateMatrix();list.push([obj.matrix.clone(),color(c)])
+}
+function plant(x,z,h,shrub=false){
+ if(!shrub&&doorCoordsLocal(x,z)<-7&&Math.hypot(x,z)>38)h*=.8
+ const radius=h*(shrub?.79:.24+rand()*.09)
+ if(!shrub)instance(branches,'#73604a',x,h*.32-.38,z,h*.03,h*.68,h*.03)
+ instance(shades,'#ffffff',x,shrub?-.29:-.28,z,radius*3,radius*3,1,-PI/2)
+ const tone=['#87934b','#607e3d','#718344','#93a650'][Math.floor(rand()*4)]
+ const count=shrub?9:h>9?33:46
+ for(let j=0;j<count;j++){
+  const a=2.4*j,r=rand(),d=radius*Math.sqrt(1-r*r)*(.35+rand()*.63)
+  const px=x+cos(a)*d,pz=z+sin(a)*d,y=h*((shrub?.34:.48)+r*.48)-.33
+  const size=radius*(.8+rand()*.66)
+  if(j%4===0&&!shrub){
+   const start=h*.3-.33,dy=y-start
+   instance(branches,'#55432f',(x+px)/2,(y+start)/2,(z+pz)/2,h*.011,Math.hypot(dy,d),h*.011,0,-a,-Math.atan2(d,dy))
+  }
+  for(let n=0;n<2;n++)instance(leaves,color(tone).multiplyScalar(.61+r*.6+rand()*.26),px,y,pz,size,size,1,rand()*1.6-.8,a+n*PI/2,rand()*PI)
+ }
+}
+for(const args of plantLater)plant(...args)
+for(const [,x,z,h] of trees)plant(x,z,h*1.25)
+for(let i=0;i<70;i++){
+ const a=i*2.4,r=40+rand()*19,x=r*cos(a),z=r*sin(a)
+ if(doorCoordsLocal(x,z)< -4)plant(x,z,8+rand()*10)
+}
+for(let k=0;k<24;k++){
+ const x=-45+k*3.7
+ if(doorCoordsLocal(x,-39)<-3)plant(x,-39,9+rand()*10)
+ if(doorCoordsLocal(x,38)<-3)plant(x,38,11+rand()*8)
+ if(k%2)plant(-47,x*.85,12+rand()*7)
+}
+for(let x=-26;x<-16;x+=.84)plant(x,-17.3,.58+rand()*.36,true)
+for(let x=-9;x<-.9;x+=.7)plant(x,-23,.68+rand()*.32,true)
+for(const [x,z] of [[-8,12],[2,14],[10,15],[18,16],[23,12],[-4,-33],[2,-32],[-12,-36]])plant(x,z,10+rand()*5)
+for(const [x,z,a] of bays)if(obstacles.some(p=>p[0]===x&&p[1]===z))
+ instance(shades,'#ffffff',x,-.289,z,6,3.2,1,-PI/2,0,-a)
+function populate(data,geo,mat,shadow=true){
+ const batch=new T.InstancedMesh(geo,mat,data.length)
+ data.forEach(([matrix,c],i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,c)})
+ batch.castShadow=shadow;batch.receiveShadow=shadow;scene.add(batch)
+}
+populate(branches,new T.CylinderGeometry(.28,.6,1,7),new T.MeshLambertMaterial())
+populate(leaves,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:twigs,alphaTest:.41,side:T.DoubleSide}))
+populate(shades,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}),false)
+const presets=[
+ [2.125,44,15,0,-5,107],
+ [2.18,2.1,3.65,22.8,-7.6,21],
+ [-1.29,47,16,-6,0,116],
+ [PI,133,4,-3,-5,3]
+]
+const times=[
+ [[52,42,-60],0xffe3bd,2.1,1.25,0xe4ecff,0xfff3e9,.77],
+ [[47,78,-24],0xfff8e9,2.48,1.45,0x7cb3e8,0xe9f4ff,.79],
+ [[3,24,-84],0xffd4a0,2.58,1.07,0xb0c8dc,0xfff4e7,.84],
+ [[-18,40,76],0x9abdf8,.49,.37,0x141f3a,0x395172,.76]
+]
+let state,view,time,raf=0
+function render(){
+ raf=0
+ const [angle,eye,target,x,z,distance]=state
+ camera.position.set(x+sin(angle)*distance,eye,z+cos(angle)*distance)
+ camera.lookAt(x,view===3?target:eye,z)
+ camera.updateProjectionMatrix()
+ if(view!==3)camera.projectionMatrix.elements[9]-=camera.projectionMatrix.elements[5]*(eye-target)/distance
+ camera.projectionMatrix.elements[9]+=innerWidth<780?.09:.05
+ camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+ sky.position.copy(camera.position)
+ renderer.render(scene,camera)
+ status.hidden=true
+}
+function request(){if(!raf)raf=requestAnimationFrame(render)}
+function pressed(id,k){
+ document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',k===i))
+}
+function setView(i){
+ state=presets[i].slice();view=i
+ pressed('views',i);request()
+}
+function setTime(i){
+ time=i;pressed('lights',i)
+ const [dir,light,power,ambient,high,tint,exposure]=times[i],night=i===3
+ sun.position.fromArray(dir);sun.color.set(light);sun.intensity=power
+ fill.color.set(night?0xadbfea:0xe6efff);fill.groundColor.set(0xe6d0b7);fill.intensity=ambient
+ scene.environmentIntensity=night?.11:.46
+ const u=sky.material.uniforms
+ u.sun.value.copy(sun.position).normalize();u.high.value.set(high);u.tint.value.set(tint);u.night.value=+night
+ scene.fog=new T.FogExp2(night?0x19283e:high,night?.0044:.0032)
+ materials.warm.emissive.set(0xffb269).multiplyScalar(night?1.38:i===2?.037:0)
+ materials.glass.emissive.set(night?0x101925:0x000000)
+ renderer.toneMappingExposure=exposure;renderer.shadowMap.needsUpdate=true;request()
+}
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2300000/(w*h))))
+ renderer.setSize(w,h,false)
+ camera.aspect=w/h;camera.fov=2*Math.atan(Math.max(.358,.331/camera.aspect))*180/PI;request()
+}
+function zoom(k){camera.zoom=T.MathUtils.clamp(camera.zoom*k,.64,3.6);request()}
+const points=new Map(),gap=()=>{const [a,b]=points.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,e)}
+canvas.onlostpointercapture=e=>points.delete(e.pointerId)
+canvas.onpointermove=e=>{
+ const prev=points.get(e.pointerId)
+ if(!prev)return
+ const d=points.size===2?gap():0;points.set(e.pointerId,e)
+ if(d)return zoom(gap()/d)
+ state[0]-=(e.clientX-prev.clientX)*5/innerWidth/camera.zoom
+ if(view===1)state[0]=T.MathUtils.clamp(state[0],1.26,3.02)
+ const move=(e.clientY-prev.clientY)*70/innerHeight/camera.zoom
+ state[1]=T.MathUtils.clamp(state[1]+move,view===3?72:1.6,view===1?21:145)
+ request()
+}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
+document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>{camera.zoom=1;setView(i)})
+document.querySelectorAll('#lights button').forEach((b,i)=>b.onclick=()=>setTime(i))
+const [plus,home,minus]=document.querySelectorAll('aside button')
+plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2);home.onclick=()=>{camera.zoom=1;setView(0)}
+addEventListener('resize',resize)
+resize();setView(0);setTime(2)
