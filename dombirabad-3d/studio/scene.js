@@ -7,7 +7,7 @@ import * as T from './three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
 let savedZoom=1
 const points=new Map(),tour=promenade(request,()=>{
- if(tour.active){savedZoom=camera.zoom;camera.zoom=1}
+ if(tour.active){stopFlight();savedZoom=camera.zoom;camera.zoom=1}
  else camera.zoom=savedZoom
  resize()
 },points)
@@ -457,16 +457,47 @@ const times=[
  [[3,24,-84],0xffd4a0,2.58,1.07,0x759cca,0xfff4e7,.84],
  [[-18,40,76],0x9abdf8,.49,.37,0x141f3a,0x395172,.76]
 ]
-let state,view,time,raf=0
+let state,view,time,raf=0,flight=null
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+// Blend the orbit in polar coordinates. Interpolate the lens shift separately
+// so the verticals stay straight on arrival and the overhead shot never snaps.
+function orbit([angle,eye,y,x,z,distance,tilt]){
+ return [angle,Math.hypot(distance,eye-y),Math.atan2(eye-y,distance),x,y,z,tilt]
+}
+function transit(from,to,t){
+ const [angle,r,pitch,x,y,z,tilt]=from.map((v,i)=>v+(to[i]-v)*t)
+ return [angle,y+r*sin(pitch),y,x,z,r*cos(pitch),tilt]
+}
+function stopFlight(){
+ if(!flight)return
+ flight=null;view=-1
+ pressed('views',view)
+}
+function animateView(now){
+ const {from,to,start,duration,zoom}=flight
+ const t=reduced.matches?1:Math.min(1,Math.max(0,(now-start)/duration))
+ const k=t*t*(3-2*t)
+ if(t===1){
+  state=[...presets[view],Number(view===3)]
+  camera.zoom=1;flight=null
+ }else{
+  state=transit(from,to,k)
+  camera.zoom=Math.pow(zoom,1-k)
+  request()
+ }
+}
 function render(){
  raf=0
  if(tour.active)tour.update(camera)
  else{
-  const [angle,eye,target,x,z,distance]=state
+  if(flight)animateView(performance.now())
+  const [angle,eye,target,x,z,distance,tilt]=state
   camera.position.set(x+sin(angle)*distance,eye,z+cos(angle)*distance)
-  camera.lookAt(x,view===3?target:eye,z)
+  const elevation=Math.atan2(eye-target,distance)
+  const pitch=tilt*elevation
+  camera.lookAt(x,eye-distance*Math.tan(pitch),z)
   camera.updateProjectionMatrix()
-  if(view!==3)camera.projectionMatrix.elements[9]-=camera.projectionMatrix.elements[5]*(eye-target)/distance
+  camera.projectionMatrix.elements[9]-=camera.projectionMatrix.elements[5]*Math.tan(elevation-pitch)
   camera.projectionMatrix.elements[9]+=innerWidth<780?.09:.05
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  }
@@ -487,7 +518,18 @@ function pressed(id,k){
  document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',k===i))
 }
 function setView(i){
- state=presets[i].slice();view=i
+ const destination=[...presets[i],Number(i===3)]
+ view=i
+ if(!state||reduced.matches){
+  flight=null;state=destination;camera.zoom=1
+ }else{
+  const from=orbit(state),to=orbit(destination)
+  const delta=to[0]-from[0]
+  const arc=Math.atan2(sin(delta),cos(delta))
+  to[0]=from[0]+arc
+  const duration=840+Math.abs(arc)*145+Math.abs(from[2]-to[2])*115
+  flight={from,to,start:performance.now(),duration,zoom:camera.zoom}
+ }
  pressed('views',i);request()
 }
 function setTime(i){
@@ -515,7 +557,7 @@ function resize(){
  camera.near=tour.active?.055:.35
  camera.aspect=w/h;camera.fov=tour.active?(w<h?79:63):2*Math.atan(Math.max(.358,.331/camera.aspect))*180/PI;request()
 }
-function zoom(k){if(tour.active)return;camera.zoom=T.MathUtils.clamp(camera.zoom*k,.64,3.6);request()}
+function zoom(k){if(tour.active)return;stopFlight();camera.zoom=T.MathUtils.clamp(camera.zoom*k,.64,3.6);request()}
 const gap=()=>{const [a,b]=points.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,e)}
 canvas.onlostpointercapture=e=>points.delete(e.pointerId)
@@ -524,18 +566,19 @@ canvas.onpointermove=e=>{
  if(!prev)return
  const d=points.size===2?gap():0;points.set(e.pointerId,e)
  if(tour.active)return tour.look(e.clientX-prev.clientX,e.clientY-prev.clientY)
+ stopFlight()
  if(d)return zoom(gap()/d)
  state[0]-=(e.clientX-prev.clientX)*5/innerWidth/camera.zoom
  if(view===1)state[0]=T.MathUtils.clamp(state[0],1.26,3.02)
  const move=(e.clientY-prev.clientY)*70/innerHeight/camera.zoom
- state[1]=T.MathUtils.clamp(state[1]+move,view===3?72:1.6,view===1?21:145)
+ state[1]=T.MathUtils.clamp(state[1]+move,view===3?72:state[6]>.7?Math.min(72,state[1]):1.6,view===1?21:145)
  request()
 }
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
-document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>{camera.zoom=1;setView(i)})
+document.querySelectorAll('#views button').forEach((b,i)=>b.onclick=()=>setView(i))
 document.querySelectorAll('#lights button').forEach((b,i)=>b.onclick=()=>setTime(i))
 const [plus,home,minus]=document.querySelectorAll('aside button')
-plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2);home.onclick=()=>{camera.zoom=1;setView(0)}
+plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2);home.onclick=()=>setView(0)
 addEventListener('resize',resize)
 resize();setView(0);setTime(2)
 if(location.hash==='#walk')tour.toggle(true)
