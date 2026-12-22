@@ -1,3 +1,4 @@
+import {atmosphere,lighting} from './atmosphere.js'
 import {finishes,streetscape,house} from './district.js'
 // Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
 import {vehicles} from './vehicles.js'
@@ -12,7 +13,7 @@ const points=new Map(),tour=promenade(request,()=>{
 },points)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFSoftShadowMap
+renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 renderer.toneMapping=T.ACESFilmicToneMapping
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.35,580)
@@ -27,23 +28,7 @@ const env=skyMap.clone()
 env.mapping=T.EquirectangularReflectionMapping
 env.needsUpdate=true
 scene.environment=env
-const sky=new T.Mesh(new T.SphereGeometry(370,48,28),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{photo:{value:skyMap},tint:{value:new T.Color()},high:{value:new T.Color()},sun:{value:new T.Vector3()},night:{value:0}},
- vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`
- varying vec3 dir;uniform sampler2D photo;uniform vec3 tint,high,sun;uniform float night;
- void main(){
- vec3 d=normalize(dir);
- float u=atan(d.x,d.z)*.63662+.82;
- vec3 c=texture2D(photo,vec2(u,clamp(.63+d.y*1.12,.01,.99))).rgb*tint;
- c=mix(c,high,smoothstep(.06,.29,d.y));
- float a=max(dot(d,sun),0.);
- c+=mix(vec3(1.,.68,.35),vec3(.59,.74,1.),night)*(pow(a,260.)*.38+smoothstep(.99983,.99988,a)*3.);
- gl_FragColor=vec4(c,1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
- }`
-}))
+const sky=atmosphere(skyMap)
 scene.add(sky)
 const sun=new T.DirectionalLight(),fill=new T.HemisphereLight()
 sun.castShadow=true
@@ -301,6 +286,7 @@ for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
  house(polygon,ring,h,c,roof)
 }
 function doorCoordsLocal(x,z){return (x-F[1][0])*edges[1].b-(z-F[1][1])*edges[1].a}
+const lightStreet=lighting(scene,tour,street,materials,material,polygon)
 for(const [key,data] of Object.entries(batches)){
  const geo=new T.BufferGeometry()
  for(const [name,values] of Object.entries(data)){
@@ -468,7 +454,7 @@ const presets=[
 const times=[
  [[52,42,-60],0xffe3bd,2.1,1.25,0xe4ecff,0xfff3e9,.77],
  [[47,78,-24],0xfff8e9,2.48,1.45,0x7cb3e8,0xe9f4ff,.79],
- [[3,24,-84],0xffd4a0,2.58,1.07,0xb0c8dc,0xfff4e7,.84],
+ [[3,24,-84],0xffd4a0,2.58,1.07,0x759cca,0xfff4e7,.84],
  [[-18,40,76],0x9abdf8,.49,.37,0x141f3a,0x395172,.76]
 ]
 let state,view,time,raf=0
@@ -512,7 +498,11 @@ function setTime(i){
  scene.environmentIntensity=night?.11:.46
  const u=sky.material.uniforms
  u.sun.value.copy(sun.position).normalize();u.high.value.set(high);u.tint.value.set(tint);u.night.value=+night
- scene.fog=new T.FogExp2(night?0x19283e:high,night?.0044:.0032)
+ const horizon=[0xffe1be,0xc5dff4,0xffac75,0x334260][i]
+ u.horizon.value.set(horizon);u.gold.value=[.22,0,.94,0][i]
+ scene.fog=new T.FogExp2(horizon,[.003,.0026,.0036,.0047][i])
+ sun.shadow.radius=[1.85,1.25,2.35,2.65][i]
+ lightStreet(i)
  materials.litWindow.emissive.set(0xffb669).multiplyScalar(night?.81:i===2?.06:0)
  materials.warm.emissive.set(0xffb269).multiplyScalar(night?1.38:i===2?.037:0)
  materials.glass.emissive.set(night?0x101925:0x000000)
