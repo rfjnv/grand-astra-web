@@ -1,3 +1,27 @@
+// Drain only the requested angle. No extra spin after a swipe.
+export function smoothTurn(request,apply){
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let yaw=0,pitch=0,last=0
+ function reset(){yaw=pitch=last=0}
+ function add(x,y){
+  if(!last)last=performance.now()-12
+  yaw+=x;pitch+=y
+  request()
+ }
+ function step(){
+  if(!last)return
+  const now=performance.now()
+  const k=reduced.matches?1:1-Math.exp(-Math.min(65,now-last)/42)
+  last=now
+  const finish=Math.max(Math.abs(yaw),Math.abs(pitch))*(1-k)<.00025
+  const x=finish?yaw:yaw*k,y=finish?pitch:pitch*k
+  apply(x,y)
+  if(finish)reset()
+  else{yaw-=x;pitch-=y;request()}
+ }
+ return {add,step,reset}
+}
+
 // Walk the exterior using the main model's footprint, stairs, cars and furniture.
 export function promenade(request,points){
  const button=document.querySelector('#walk'),pad=document.querySelector('#pad')
@@ -7,7 +31,12 @@ export function promenade(request,points){
  let forward=0,strafe=0
  const sin=Math.sin,cos=Math.cos
  const spots=['entry','park','garden','court']
+ const rotation=smoothTurn(request,(yaw,pitch)=>{
+  walker.heading-=yaw
+  walker.tilt=clampWalk(walker.tilt+pitch,-1.35,1.48)
+ })
  function clear(){
+  rotation.reset()
   forward=strafe=0;keys.clear();points.clear();stickX=stickY=0;owner=null;last=0
   pad.firstElementChild.style.transform=''
  }
@@ -63,11 +92,11 @@ export function promenade(request,points){
  pad.onpointermove=stick
  pad.onlostpointercapture=e=>{if(e.pointerId===owner){owner=null;stickX=stickY=0;pad.firstElementChild.style.transform=''}}
  function look(dx,dy){
-  walker.heading-=dx*3.4/Math.min(innerWidth,innerHeight)
-  walker.tilt=clampWalk(walker.tilt+dy*2.6/Math.min(innerWidth,innerHeight),-1.35,1.48)
-  request()
+  const size=Math.min(innerWidth,innerHeight)
+  rotation.add(dx*1.7/size,dy*1.3/size)
  }
  function update(camera){
+  rotation.step()
   const now=performance.now(),dt=last?Math.min(.096,(now-last)/1000):.016
   const held=k=>Number(keys.has(k))
   const aim=stickY+held('KeyW')-held('KeyS')+held('ArrowUp')-held('ArrowDown')
@@ -75,7 +104,7 @@ export function promenade(request,points){
   const ease=1-Math.exp(-dt*14)
   forward+=(aim-forward)*ease;strafe+=(side-strafe)*ease
   const ahead=Math.abs(forward)<.006?0:forward,right=Math.abs(strafe)<.006?0:strafe
-  walker.heading+=turn*dt*1.75
+  walker.heading+=turn*dt*1.05
   const {heading:a,tilt:t}=walker
   if(ahead||right||turn){
    last=now

@@ -2,7 +2,7 @@ import {atmosphere,lighting} from '../studio/atmosphere.js'
 import {finishes,streetscape,house} from '../studio/district.js'
 // Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
 import {vehicles} from '../studio/vehicles.js'
-import {promenade} from './promenade.js?v=route1'
+import {promenade,smoothTurn} from './promenade.js?v=soft1'
 import * as T from '../studio/three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
 import {buildLevels} from './levels.js?v=route1'
@@ -503,7 +503,13 @@ function save(){
  history.replaceState(null,'','#'+[mode,level,cut,time,+furnished,view,values].join('/'))
 }
 function request(){if(!raf)raf=requestAnimationFrame(render)}
+const orbitTurn=smoothTurn(request,(yaw,pitch)=>{
+ state[0]-=yaw
+ state[1]=T.MathUtils.clamp(state[1]+pitch,mode==='plans'?.2:0,1.565)
+})
+addEventListener('blur',orbitTurn.reset)
 function fly(target){
+ orbitTurn.reset()
  const diff=target[0]-state[0]
  target[0]=state[0]+Math.atan2(Math.sin(diff),Math.cos(diff))
  if(reduced.matches){state=target;anim=null}
@@ -588,6 +594,7 @@ function sync(){
  request()
 }
 function switchTo(next,pose){
+ orbitTurn.reset()
  const prev=mode
  if(prev==='orbit')outside=(anim?.to||state).slice()
  if(prev==='plans')planView=entryPose||(anim?.to||state).slice()
@@ -679,6 +686,7 @@ function resize(){
 }
 function render(){
  raf=0
+ orbitTurn.step()
  if(anim){
   const f=Math.min(1,(performance.now()-anim.start)/830),k=f*f*(3-2*f)
   state=anim.from.map((v,i)=>v+(anim.to[i]-v)*k)
@@ -769,20 +777,19 @@ canvas.onpointermove=e=>{
  if(drag&&Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY)>5)drag=null
  const d=points.size===2?gap():0
  points.set(e.pointerId,e)
+ if(tour.active&&points.size>1)return
  if(tour.active)return tour.look(e.clientX-prev.clientX,e.clientY-prev.clientY)
  if(d)return zoom(gap()/d)
  if(drag)return
  anim=null
- state[0]-=(e.clientX-prev.clientX)*5/innerWidth
- state[1]=T.MathUtils.clamp(state[1]+(e.clientY-prev.clientY)*2.8/innerHeight,mode==='plans'?.2:0,1.565)
- request()
+ orbitTurn.add((e.clientX-prev.clientX)*2.5/innerWidth,(e.clientY-prev.clientY)*1.4/innerHeight)
 }
 canvas.onpointerup=e=>{
  if(drag&&mode==='plans')pick(e)
  drag=null;points.delete(e.pointerId)
 }
 canvas.onlostpointercapture=e=>points.delete(e.pointerId)
-canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.00055))}
 const [plus,home,minus]=document.querySelectorAll('aside button')
 plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2)
 home.onclick=()=>{if(mode==='plans')fly(planPose());else $('views').firstElementChild.click()}
@@ -800,7 +807,7 @@ $('shot').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  })
 }
-addEventListener('resize',()=>{resize();if(mode==='plans'){anim=null;state=planPose()}})
+addEventListener('resize',()=>{orbitTurn.reset();resize();if(mode==='plans'){anim=null;state=planPose()}})
 addEventListener('keydown',e=>{if(e.code==='Escape'&&mode==='plans'&&!fade){e.stopImmediatePropagation();change('orbit')}},true)
 resize();setTime(time)
 const restore=initial[6]?.split(',').map(Number)||[]
