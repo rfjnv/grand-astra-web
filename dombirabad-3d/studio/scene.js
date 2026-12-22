@@ -75,6 +75,35 @@ material('cars',{roughness:.23,metalness:.38})
 material('glass',{roughness:.105,metalness:.76,envMapIntensity:1.55})
 material('warm',{roughness:.18,metalness:.72,envMapIntensity:1.4})
 material('town',{roughness:.88})
+// Seamless limestone mottling with fine pores. Keep the landscape seed independent.
+function limestone(){
+ const size=512,bytes=new Uint8Array(size*size*4)
+ let s=731
+ const random=()=>((s=s*16807%2147483647)/2147483647)
+ const noise=Float32Array.from({length:256*256},random)
+ function sample(x,y){
+  const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j
+  const at=(u,v)=>noise[(u&255)+256*(v&255)]
+  return (1-b)*((1-a)*at(i,j)+a*at(i+1,j))+b*((1-a)*at(i,j+1)+a*at(i+1,j+1))-.5
+ }
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=x/size,v=y/size
+  const strata=sample(u*8,v*32+sample(u*4,v*4)*3)
+  const tone=240+25*sample(u*4,v*8)+23*strata+19*sample(u*64,v*128)+13*(random()-.5)-(random()<.018?random()*88:0)
+  const i=4*(y*size+x)
+  bytes[i]=bytes[i+1]=bytes[i+2]=Math.min(255,tone)
+  bytes[i+3]=255
+ }
+ const tex=new T.DataTexture(bytes,size,size)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.repeat.setScalar(.46)
+ tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
+ tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+ tex.generateMipmaps=true;tex.needsUpdate=true
+ return tex
+}
+materials.stone.map=limestone()
+materials.stone.bumpScale=.004
 // Keep texture scale tied to the model, and wash the entry piers at night.
 for(const key of ['stone','road','grass']){
  const mat=materials[key]
@@ -87,7 +116,7 @@ for(const key of ['stone','road','grass']){
    float grain=fract(sin(dot(floor(p*83.),vec3(67.13,13.17,36.27)))*3675.);
    float patches=sin(p.x*1.3+cos(p.z))*sin(p.z*.91+p.x*.32);
    ${key==='stone'?`
-   outgoingLight*=.975+.05*grain;
+   outgoingLight*=.99+.02*grain;
    vec2 delta=p.xz-vec2(17.734,-16.35);
    float u=dot(delta,vec2(.513,.859));
    float offset=abs(dot(delta,vec2(.859,-.513)));
@@ -116,20 +145,82 @@ function polygon(key,c,pts){
   data.uv.push(Math.abs(n.y)>.7?x:x*n.z-z*n.x,Math.abs(n.y)>.7?z:y)
  }
 }
-// Sample the original panorama at the reflected viewing direction before tone mapping.
+// Reflect the exterior only. A mirrored camera reverses its horizontal basis.
+const mirrors=edges.slice(0,2).map(({a,b},i)=>{
+ const normal=new T.Vector3(b,0,-a)
+ const plane=new T.Plane().setFromNormalAndCoplanarPoint(normal,new T.Vector3(...edges[i].P(0,0,.06)))
+ const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType})
+ const bounds=new T.Box3().setFromPoints([0,edges[i].L].flatMap(u=>
+  [-.54,.25].map(n=>new T.Vector3(...edges[i].P(u,0,n)))))
+ bounds.max.y=36
+ return {plane,target,bounds,cam:new T.PerspectiveCamera()}
+})
+const resolution=new T.Vector2()
+function reflections(){
+ renderer.getDrawingBufferSize(resolution)
+ const scale=Math.min(.65,Math.sqrt(320000/(resolution.x*resolution.y)))
+ camera.updateMatrixWorld()
+ const viewVolume=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ for(const {plane,target,cam,bounds} of mirrors){
+  const distance=plane.distanceToPoint(camera.position)
+  if(distance<.01||!viewVolume.intersectsBox(bounds))continue
+  target.setSize(Math.ceil(resolution.x*scale),Math.ceil(resolution.y*scale))
+  cam.position.copy(camera.position).addScaledVector(plane.normal,-2*distance)
+  cam.up.setFromMatrixColumn(camera.matrixWorld,1).reflect(plane.normal)
+  cam.lookAt(camera.getWorldDirection(new T.Vector3()).reflect(plane.normal).add(cam.position))
+  cam.projectionMatrix.copy(camera.projectionMatrix)
+  cam.projectionMatrix.elements[8]*=-1
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+  sky.position.copy(cam.position)
+  renderer.clippingPlanes=[plane]
+  renderer.setRenderTarget(target)
+  renderer.render(scene,cam)
+ }
+ renderer.clippingPlanes=[]
+ renderer.setRenderTarget(null)
+}
 for(const mat of [materials.glass,materials.warm]){
  mat.onBeforeCompile=shader=>{
-  shader.uniforms.city={value:skyMap}
-  shader.uniforms.dusk=sky.material.uniforms.night
+  Object.assign(shader.uniforms,{
+   city:{value:skyMap},dusk:sky.material.uniforms.night,skyTint:sky.material.uniforms.tint,
+   streetView:{value:mirrors[1].target.texture},sideView:{value:mirrors[0].target.texture},
+   viewportSize:{value:resolution}
+  })
   shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npane=position;')
-  shader.fragmentShader='varying vec3 pane;uniform sampler2D city;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader=`
+  varying vec3 pane;
+  uniform sampler2D city,streetView,sideView;
+  uniform vec2 viewportSize;
+  uniform float dusk;
+  uniform vec3 skyTint;
+  `+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 ray=normalize(pane-cameraPosition);
    vec3 N=inverseTransformDirection(normal,viewMatrix);
    vec3 ref=reflect(ray,N);
-   vec2 lookup=vec2(atan(ref.x,ref.z)*.63662+.82,clamp(.56+ref.y*.67-pane.y*.001,.05,.97));
-   float fresnel=pow(1.-abs(dot(ray,N)),3.);
-   vec3 greenery=texture2D(city,lookup).rgb;
-   outgoingLight=outgoingLight*.79+(greenery*(.24+.39*fresnel)+vec3(.012,.019,.026))*(1.-.93*dusk);
+   float cosine=abs(dot(ray,N));
+   float fresnel=pow(1.-cosine,4.);
+   vec2 screen=gl_FragCoord.xy/viewportSize;
+   screen.x=1.-screen.x;
+   vec3 exterior=texture2D(city,vec2(atan(ref.x,ref.z)*.63662+.82,clamp(.61+ref.y,.02,.98))).rgb*skyTint;
+   if(N.z<-.99)exterior=texture2D(sideView,screen).rgb;
+   if(N.x>.85&&N.z<-.5)exterior=texture2D(streetView,screen).rgb;
+   // Virtual back wall, ceiling and timber dividers seen through tinted panes.
+   vec3 tangentWall=vec3(-N.z,0.,N.x);
+   float floorY=5.3*floor(pane.y/5.3);
+   vec3 back=pane+ray*(3.7/max(.15,cosine));
+   float u=dot(back,tangentWall);
+   float v=back.y-floorY;
+   float bay=fract(u/3.4);
+   float edge=min(bay,1.-bay);
+   float slat=smoothstep(.013,.025,edge);
+   float ceiling=smoothstep(3.85,4.,v);
+   float lamp=(1.-smoothstep(.12,.16,abs(bay-.5)))*(1.-smoothstep(.04,.11,abs(v-3.64)));
+   float wall=.28+.42*slat+.18*ceiling;
+   wall*=.5+.5*smoothstep(.0,.9,v);
+   wall*=.72+.28*smoothstep(.03,.38,edge);
+   vec3 room=vec3(.043,.038,.033)*wall+totalEmissiveRadiance*(wall*.72+lamp*2.3);
+   vec3 coating=vec3(.74,.89,.97);
+   outgoingLight=mix(room+outgoingLight*.048,exterior*coating,.30+.58*fresnel);
    #include <opaque_fragment>
   `)
  }
@@ -194,6 +285,7 @@ for(const [key,data] of Object.entries(batches)){
  geo.computeVertexNormals()
  const mesh=new T.Mesh(geo,materials[key])
  mesh.castShadow=key!=='road'&&key!=='grass'
+ if(['glass','warm','stone','metal'].includes(key))mesh.layers.set(1)
  mesh.receiveShadow=true
  scene.add(mesh)
 }
@@ -258,6 +350,11 @@ for(let k=0;k<24;k++){
  if(doorCoordsLocal(x,38)<-3)plant(x,38,11+rand()*8)
  if(k%2)plant(-47,x*.85,12+rand()*7)
 }
+// Illustrative trees across the road, beyond the entrance camera.
+for(const [u,d,h] of [[-1,32,10],[6,34,12],[15,31,9],[22,35,14]]){
+ const [x,,z]=street(u,0,d)
+ plant(x,z,h)
+}
 for(let x=-26;x<-16;x+=.84)plant(x,-17.3,.58+rand()*.36,true)
 for(let x=-9;x<-.9;x+=.7)plant(x,-23,.68+rand()*.32,true)
 for(const [x,z] of [[-8,12],[2,14],[10,15],[18,16],[23,12],[-4,-33],[2,-32],[-12,-36]])plant(x,z,10+rand()*5)
@@ -271,6 +368,7 @@ function populate(data,geo,mat,shadow=true){
 populate(branches,new T.CylinderGeometry(.28,.6,1,7),new T.MeshLambertMaterial())
 populate(leaves,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:twigs,alphaTest:.41,side:T.DoubleSide}))
 populate(shades,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}),false)
+camera.layers.enable(1)
 const presets=[
  [2.125,44,15,0,-5,107],
  [2.18,2.1,3.65,22.8,-7.6,21],
@@ -296,6 +394,14 @@ function render(){
   camera.projectionMatrix.elements[9]+=innerWidth<780?.09:.05
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
  }
+ // Build the full shadow map once per light change, before rendering the mirrors.
+ if(renderer.shadowMap.needsUpdate){
+  renderer.setScissor(0,0,1,1)
+  renderer.setScissorTest(true)
+  renderer.render(scene,camera)
+  renderer.setScissorTest(false)
+ }
+ reflections()
  sky.position.copy(camera.position)
  renderer.render(scene,camera)
  status.hidden=true
