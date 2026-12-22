@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Домбирабад · V3 · Grand Astra</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#d3d4cd;color:#173930;font:14px Arial,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,aside,#status{position:fixed;display:flex;align-items:center;gap:6px}
+header{left:4%;right:4%;top:max(4%,env(safe-area-inset-top));justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}.brand{display:flex;align-items:center;background:#111;border-radius:8px;padding:7px 13px;gap:9px;font-size:11px}
+.brand span{background:url(../Grand-Astra-1.webp) no-repeat;width:2.65em;height:4em;background-size:13em;background-position:center 31.8%}
+.brand span+span{width:13.9em;height:1.3em;background-size:19.2em;background-position:center 62%}
+a,nav,aside,#status{background:#fffdf6ee;box-shadow:0 3px 16px #15180724;backdrop-filter:blur(14px);border-radius:30px}
+button,a{appearance:none;border:0;text-decoration:none;color:inherit;font:inherit;white-space:nowrap;background-color:transparent;padding:0 16px;height:42px;cursor:pointer;border-radius:28px}
+a{display:flex;align-items:center;background-color:#fffdf6ee;padding:0 20px}button:hover,a:hover{background-color:#edeae1}
+nav{display:flex;padding:4px}button[aria-pressed=true]{background:#17463b;color:white}
+footer{bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:12px}
+aside{right:4%;top:50%;transform:translateY(-50%);flex-direction:column;padding:4px;gap:1px}
+aside button{font-size:21px;width:42px;padding:0}#status{top:50%;left:50%;transform:translate(-50%,-50%);padding:17px 23px;text-align:center;line-height:1.5}
+[hidden]{display:none!important}
+@media(max-width:780px){footer{flex-direction:column;gap:7px;bottom:max(12px,env(safe-area-inset-bottom))}button,a{padding:0 12px;font-size:13px}.brand{font-size:7px}aside{right:10px;top:auto;bottom:128px;transform:none}aside button{width:37px;height:38px}}
+@media(max-height:550px){footer{flex-direction:row;bottom:5px;gap:5px}button{font-size:12px;padding:0 8px;height:35px}aside{bottom:58px}.brand{font-size:7px}}
+#walk{background:#17463b;color:white;pointer-events:auto;margin-left:auto;padding:0 20px}
+#walk:hover{background:#245e50}
+#places,#pad,#hint,.walking #views,.walking aside{display:none}
+.walking #places,.walking #pad,.walking #hint{display:flex}
+#pad{position:fixed;left:4%;bottom:36px;width:106px;height:106px;background:#102f2c66;border:1px solid #fffa;border-radius:50%;align-items:center;justify-content:center;touch-action:none;user-select:none}
+#pad span{border-radius:50%;background:#fffdf6;width:39%;height:39%;box-shadow:0 3px 8px #0003;pointer-events:none}
+#hint,#inside{position:fixed;left:50%;transform:translateX(-50%);background:#183d36dc;color:white;border-radius:24px;white-space:nowrap}
+#hint{bottom:90px;pointer-events:none;padding:8px 15px;font-size:12px}
+#inside{top:17%}
+@media(max-width:1000px){#pad{bottom:152px;width:92px;height:92px}#hint{bottom:128px}}
+@media(max-width:780px){#walk{padding:0 13px}.walking #hint{display:none}.walking footer{gap:6px}#pad{bottom:135px}}
+@media(max-width:525px){header .brand{font-size:6px;padding:6px 8px}header a{padding:0 10px}#walk,header a{font-size:12px}}
+@media(max-width:365px){header .brand span+span{display:none}}
+@media(max-height:550px){#pad{bottom:68px;width:80px;height:80px}.walking #hint{display:none}#inside{top:25%}}
+</style><link rel="stylesheet" href="ui.css"></head>
+<body><canvas aria-label="Домбирабад. Перетащите для поворота, прокрутите для приближения"></canvas>
+<header><div class="brand" aria-label="Grand Astra"><span></span><span></span></div><nav id="mode"><button id="orbit">3D</button><button id="levels">Этажи</button><button id="walk">Прогулка</button></nav>
+<nav id="tools"><button id="link" title="Скопировать ссылку" aria-label="Скопировать ссылку"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .2l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-4 4a5 5 0 0 0 7 7l2-2"/></svg></button><button id="shot" title="Сохранить кадр" aria-label="Сохранить PNG">PNG</button></nav></header>
+<div id="info"><strong id="label"></strong><span id="help"></span></div>
+<nav id="rail" aria-label="Выберите этаж"></nav>
+<nav id="options"><button id="furn">С мебелью</button><button id="enter">На этаж →</button></nav>
+<div id="toast" role="status" hidden></div>
+<div id="status" role="status">Готовим вид на Домбирабад…</div>
+<aside><button aria-label="Приблизить">+</button><button aria-label="Исходный вид">↺</button><button aria-label="Отдалить">−</button></aside>
+<div id="pad" aria-label="Джойстик движения"><span></span></div>
+<div id="hint">WASD — идти · Потяните для обзора · Shift — быстрее</div>
+<a id="inside" href="../#walk/f1/21.15,-6.53,-1.01,0,1.68/0" hidden>Войти в здание ↗︎</a>
+<footer><nav id="cuts"><button>Срез</button><button>Один этаж</button><button>Раздвинуть</button></nav><nav id="places" aria-label="Точки прогулки"><button>Вход</button><button>Парковка</button><button>Сад</button><button>Двор</button></nav><nav aria-label="Ракурс" id="views"><button>Фасад</button><button>Вход</button><button>Двор</button><button>Сверху</button></nav>
+<nav aria-label="Освещение" id="lights"><button>Утро</button><button>День</button><button>Закат</button><button>Ночь</button></nav></footer>
+<script src="../geometry.js"></script><script src="../mesh.js"></script>
+<script src="../walk.js"></script>
+<script src="../office.js"></script>
+<script type="module">
+import('./scene.js?v=v3').catch(e=>{
+ console.error(e)
+ const status=document.querySelector('#status')
+ status.hidden=false
+ status.innerHTML='Студия недоступна. Проверьте поддержку WebGL 2.<a href="../#real">Открыть прежнюю версию</a>'
+})
+</script></body></html>

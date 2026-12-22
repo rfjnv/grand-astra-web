@@ -1,0 +1,58 @@
+header{top:20px;left:22px;right:22px}
+#mode{position:absolute;left:50%;transform:translateX(-50%)}
+#mode #walk{background:transparent;color:inherit;padding:0 15px}
+#mode #walk[aria-pressed=true],#enter{background:#17463b;color:white}
+#tools button{padding:0 13px;font-size:12px;font-weight:bold}
+#tools #link{font-size:20px}
+#info,#rail,#options,#cuts,.plans #views,.inside #places,.inside #hint,.inside #inside{display:none}
+.plans #cuts,.plans #options,.inside #options,.plans #rail,.inside #rail,.plans #info,.inside #info{display:flex}
+#rail,#options,#info,#toast{position:fixed}
+#rail{top:50%;left:22px;transform:translateY(-50%);flex-direction:column;max-height:58dvh;overflow:auto}
+#rail button{padding:0 10px;min-height:33px;height:min(5.5dvh,44px)}
+#info,#toast{left:50%;transform:translateX(-50%);background:#132e29de;color:white;border-radius:22px;align-items:center;gap:12px;padding:10px 18px;white-space:nowrap;pointer-events:none}
+#info{top:82px}#help{font-size:12px;color:#e0ebe3}
+#options{bottom:84px;left:50%;transform:translateX(-50%)}
+#toast{bottom:27%;z-index:4}
+.inside #enter{display:none}
+#options:has(#furn[hidden]):has(#enter[hidden]){display:none}
+body:after{content:'';position:fixed;inset:0;background:#14211f;pointer-events:none;opacity:0;transition:opacity .19s}
+body.fade:after{opacity:1}
+#status{z-index:6}
+@media(max-width:780px){
+ header{left:10px;right:10px;top:12px}
+ #mode{top:49px}
+ #mode button,#cuts button,#options button{height:35px;padding:0 12px}
+ #rail{top:108px;left:50%;transform:translateX(-50%);flex-direction:row;max-width:98vw;overflow:auto}
+ #rail button{padding:0 8px;font-size:12px;min-width:29px;height:34px}
+ #info{top:156px;font-size:12px;padding:8px 10px;gap:7px}
+ #help{font-size:10px}
+ #options{bottom:127px}
+ .inside #options{bottom:76px}
+ .plans aside{bottom:186px}
+ #inside{top:22%}
+}
+@media(max-height:560px){
+ #mode{top:0}header .brand{font-size:5px}
+ #rail{flex-direction:column;top:52%;left:6px;max-height:70dvh;transform:translateY(-50%)}
+ #rail button{font-size:11px;min-height:24px}
+ #info{top:63px;padding:6px 12px}
+ #options,.inside #options{bottom:55px}
+ .plans aside{bottom:65px;top:auto;transform:none}
+ #cuts button,#options button,#mode button{padding:0 8px;height:30px}
+ .inside #pad{left:auto;right:16px}
+}
+@media(prefers-reduced-motion:reduce){body:after{transition:none}}
+#options{gap:4px}
+#link svg{display:block}
+@media(min-width:781px){
+ .inside #pad{left:auto;right:20px;bottom:90px}
+ #options{bottom:78px}
+}
+@media(max-width:779px) and (max-height:560px){
+ .inside #pad{bottom:112px}
+}
+@media(max-width:610px) and (max-height:560px){
+ header .brand{display:none}
+ #tools{margin-left:auto}
+ #mode{left:0;transform:none}
+}
