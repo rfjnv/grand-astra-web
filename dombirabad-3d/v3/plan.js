@@ -40,6 +40,7 @@ export function layerMesh(f,mode,gap){
    }
    wall(end,len)
   })
+  if(level<0)garageGeometry(face,false)
   if(level<=0){
    face(0xbdb8aa,[12.55,.015,-4.12],[24.91,level<0?2.98:.015,-4.12],[28.04,level<0?2.98:.015,1.1],[12.55,.015,1.86])
   }

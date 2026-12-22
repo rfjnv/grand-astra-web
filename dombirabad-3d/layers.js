@@ -40,6 +40,7 @@ function layerMesh(f,mode,gap){
    }
    wall(end,len)
   })
+  if(level<0)garageGeometry(face,false)
   if(level<=0){
    face(0xbdb8aa,[12.55,.015,-4.12],[24.91,level<0?2.98:.015,-4.12],[28.04,level<0?2.98:.015,1.1],[12.55,.015,1.86])
   }
@@ -99,6 +100,7 @@ function installLayers(){
   ctx.putImageData(new ImageData(frame.pix,w,h),0,0)
   if(mode==='single'&&tilt>.58&&!fast){
    const labels=[[-3,-7,'Зал'],[14,-8.6,'Лифт'],[-6.6,-14,'Лестница'],[13.8,-14,'Лестница']]
+   if(selected<0)labels.splice(0,1,[-2,-19,'Паркинг · 22 места'],[-26,-8,'Техническое помещение'],[18,-1,'Пандус'],[-34,5,'Лестница'])
    if(selected===0)labels.unshift([18,-11.6,'Холл'])
    if(selected>=0)labels.push([-25.5,14,'Санузлы'],[-27,4,'Лестница'])
    const visible=[]
@@ -122,7 +124,7 @@ function installLayers(){
  function update(){
   $("officeLayer").hidden=selected<1;$("officeLayer").onclick=()=>{setOffice(!furnished);update()}
   $("layers").dataset.floor=selected
-  $('layerLabel').textContent=label(selected)+' · '+(selected<0?'−':'+')+Math.abs(datum(selected)).toFixed(2).replace('.',',')+' м'+(selected<0?' · 1 997,6 м²':'')
+  $('layerLabel').textContent=label(selected)+' · '+(selected<0?'−':'+')+Math.abs(datum(selected)).toFixed(2).replace('.',',')+' м'+(selected<0?' · 1 931,8 м²':'')
   $('layerGapRow').hidden=mode!=='stack'
   $('layerHint').textContent=mode==='stack'?'Нажмите на этаж, чтобы открыть его':mode==='cut'?'Показаны выбранный этаж и все уровни ниже':'Охра — лестницы · Синий — лифт'
   for(let b of buttons.children)b.setAttribute('aria-pressed',+b.dataset.level===selected)

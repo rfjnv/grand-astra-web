@@ -129,6 +129,70 @@ for(let i=0;i<80;i++){
 }
 // Sheet 2 basement registered to grid 9 and row Ж. Floor index -1 = basement.
 const basement=[[-41.98,-30.02],[-11.94,-30.02],[-8.23,-26.73],[11.49,-26.73],[28.18,1.13],[12.53,2.05],[-12.57,2.05],[-12.57,16.35],[-35.66,16.35],[-35.66,-16.55],[-41.98,-16.55]]
+// Basement revision, registered to the 6 m column grid. Positions are schematic.
+const garageDivider=-17.47
+const garageBays=[]
+function garageRow(start,count,z,dir){
+ for(let i=0;i<count;i++)garageBays.push({x:start+3*i,z,dir})
+}
+garageRow(-15.97,2,-27.18,1)
+garageRow(-9.97,8,-23.94,1)
+garageRow(-3.97,6,-13.36,1)
+garageRow(-9.97,4,-7.08,-1)
+for(const z of [-8.65,-5.72])garageBays.push({x:9.41,z,dir:0})
+const garageTurns=[[12.7,-19.38],[-14.47,-19.38],[-14.47,-1.55],[12.35,-1.55]]
+function garageHit(x,z){
+ return garageBays.some(b=>Math.abs(x-b.x)<(b.dir?1.09:2.36)&&Math.abs(z-b.z)<(b.dir?2.36:1.09))
+}
+// Local coordinates: longitudinal, height, lateral. Reuse for both cutaways and rooms.
+function garageGeometry(emit,detail){
+ const paint=0xfff6d9,glass=0x263643
+ if(!detail){
+  const zone=[[garageDivider,-29.97],[-12,-29.97],[-8.25,-26.68],[11.43,-26.68],[24.83,-4.17],[12.53,-4.17],[12.53,1.99],[garageDivider,1.99]]
+  panels(zone,[],.009,0xb8c5c4,emit)
+ }
+ const colors=[0xf1ede2,0x485960,0x284461,0xb7bbb9,0x903634,0xe3e0da,0x637783,0x31373e]
+ for(const [i,{x,z,dir}] of garageBays.entries()){
+  const point=([u,h,v])=>dir?[x-dir*v,h,z+dir*u]:[x-u,h,z-v]
+  const panel=(c,...p)=>emit(c,...p.map(point))
+  const rect=(c,l,r,a,b,h)=>panel(c,[l,h,a],[r,h,a],[r,h,b],[l,h,b])
+  for(const s of [-1,1])rect(paint,-2.43,2.43,s*1.32-.045,s*1.32+.045,.018)
+  rect(paint,-2.46,-2.37,-1.36,1.36,.018)
+  rect(0x454849,-2.06,2.06,-.96,.96,.022)
+  const color=colors[(i*3+Math.floor(i/6))%colors.length],roof=i%3===0?1.61:1.44
+  const ring=(l,r,h,w)=>[[l,h,-w],[r,h,-w],[r,h,w],[l,h,w]]
+  const base=ring(-2.09,2.09,.18,.82),belt=ring(-2.14,2.14,.78,.87)
+  const sill=ring(-1.73,1.24,.91,.84),top=ring(-1.27,.57,roof,.69)
+  for(let j=0;j<4;j++){
+   const k=(j+1)%4
+   for(const [a,b,c] of [[base,belt,color],[belt,sill,color],[sill,top,glass]])
+    panel(c,a[j],a[k],b[k],b[j])
+  }
+  panel(color,...top)
+  if(!detail)continue
+  for(const s of [-1,1]){
+   const lamp=(u,h,v)=>[s*u,h,s*v]
+   for(const d of [-1,1])panel(s>0?0xfff5dc:0xb82b24,lamp(2.135,.58,d*.4),lamp(2.135,.58,d*.8),lamp(2.15,.75,d*.8),lamp(2.15,.75,d*.4))
+   panel(0xf1eee5,lamp(2.12,.39,-.24),lamp(2.12,.39,.24),lamp(2.135,.51,.24),lamp(2.135,.51,-.24))
+   panel(0x181f24,[-.44,.91,.85*s],[-.34,.91,.85*s],[-.34,roof,.7*s],[-.44,roof,.7*s])
+   for(const u of [-1.34,1.34]){
+    const circle=(v,r)=>Array.from({length:12},(_,j)=>[u+r*Math.cos(j*Math.PI/6),.32+r*Math.sin(j*Math.PI/6),v*s])
+    const tire=circle(.9,.32),inner=circle(.69,.32)
+    for(let j=0;j<12;j++)panel(0x202326,tire[j],tire[(j+1)%12],inner[(j+1)%12],inner[j])
+    panel(0x161a1d,...tire);panel(0xadb5b8,...circle(.91,.21));panel(0x59656c,...circle(.92,.105))
+   }
+  }
+ }
+ for(let i=1;i<garageTurns.length;i++){
+  const [x,z]=garageTurns[i-1],[X,Z]=garageTurns[i],len=Math.hypot(X-x,Z-z)
+  const dx=(X-x)/len,dz=(Z-z)/len
+  const p=(u,v)=>[x+dx*u-dz*v,.023,z+dz*u+dx*v]
+  for(const t of [.28*len,.72*len]){
+   emit(0xeeb653,p(t+1.1,0),p(t-.1,.53),p(t-.1,-.53))
+   emit(0xeeb653,p(t-.1,.14),p(t-1.3,.14),p(t-1.3,-.14),p(t-.1,-.14))
+  }
+ }
+}
 const cores=[
  {x:12.53,X:15.03,z:-16.15,toe:-12.82,end:-11.59,exit:1},
  {x:-8.03,X:-5.28,z:-16.15,toe:-12.82,end:-11.59,exit:-1},
@@ -153,6 +217,7 @@ function floorPlan(f){
  for(let z of [-16.15,1.85])for(let x of axis)column(x,z)
  column(20.74,-10.15);column(24.07,-4.15)
  if(f<0){
+  V(garageDivider,-30.02,2.05)
   for(let x of [-39.97,-33.97,-27.97,...axis]){
    if(x<12)column(x,-22.75)
    if(x< -26)column(x,-16.75)
@@ -227,6 +292,7 @@ function elevation(x,z){
  return best
 }
 function blocked(f,x,z){
+ if(f<0&&garageHit(x,z))return true
  if(f>0&&typeof furnished!=="undefined"&&furnished&&officeHit(x,z))return true
  const {poly,walls}=floors[f]
  for(let i=0;i<poly.length;i++)if(distanceSq(x,z,poly[i],poly[(i+1)%poly.length])<(f>=0&&i===1?.62:.39)**2)return true
@@ -268,6 +334,8 @@ function roomAt(f,spot){
   const c=cores[spot==='stairs'?0:spot==='central'?1:f<0?3:2]
   x=c.mid+(f===6?.58:-.58);z=c.toe+.56;t=f===6?-.6:.24
  }else if(spot==='lift'){x=17.57;z=-8.66;h=-Math.PI/2}
+ else if(f<0&&spot==='technical'){x=-21;z=-2;h=-2.4}
+ else if(f<0&&spot==='production'){x=-14.47;z=-1.55;h=1.02;t=-.15}
  else if(spot==='production'){x=6.53;z=-7;h=-1.57}
  else if(spot==='wc'){x=-21.92;z=13.9;h=-1.57}
  else if(spot==='ramp'){x=11;z=gateZ;h=Math.PI/2;t=.11}
@@ -375,6 +443,12 @@ function construct(){
   }
   for(let z=-10.15;z<2;z+=3)slab(-27.96,12.4,z,z+.017,y+.006,'#aba89e')
   if(f<0){
+   garageGeometry((rgb,...p)=>scenery('#'+rgb.toString(16).padStart(6,'0'),...p.map(([x,h,z])=>[x,y+h,z])),true)
+   for(const z of [-19.38,-1.55])for(const x of [-14.47,-8.47,-2.47,3.53,9.53]){
+    const h=z< -17?-.54:-.37
+    cube(x-1,x+1,z-.095,z+.095,h,h+.055,'#d6d5cd')
+    slab(x-.97,x+.97,z-.08,z+.08,h-.01,'#fff7dc')
+   }
    basement.forEach(([x,z],i)=>{
     let [X,Z]=basement[(i+1)%basement.length]
     // Shared edges instead of a second surface at identical depth.

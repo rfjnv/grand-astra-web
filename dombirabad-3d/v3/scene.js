@@ -5,7 +5,7 @@ import {vehicles} from '../studio/vehicles.js'
 import {promenade} from './promenade.js'
 import * as T from '../studio/three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
-import {buildLevels} from './levels.js'
+import {buildLevels} from './levels.js?v=garage1'
 const points=new Map(),tour=promenade(request,points)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
@@ -518,7 +518,7 @@ function planPose(){
  const up=axis.clone().cross(right)
  const portrait=w<=780&&h>560,small=h<=560
  const availW=Math.max(w*.55,w-(portrait?45:196))
- const availH=Math.max(h*.39,h-(portrait?397:small?218:283))
+ const availH=Math.max(h*.39,h-(portrait?397:small?218:283))*(level<0&&!stack?.84:1)
  const focal=h/(2*Math.tan(19.5*PI/180))
  const dots=[]
  for(const f of stack?[-1,7]:[level])for(const [x,z] of f===-1?basement:F){
@@ -624,6 +624,7 @@ function change(next,pose){
  },delay+190)
 }
 function spot(){
+ if(level<0)return [-14.47,-1.55,1.02,-.15]
  return model.spawn(level,level===0?21:-3,level===0?-6.5:-10)||model.spawn(level,8,-6)
 }
 function select(f){

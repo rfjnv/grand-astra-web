@@ -66,6 +66,17 @@ function drawFloor(c,f,overlay,mini=false){
  c.beginPath();for(let [x,z] of poly)c.lineTo(x,z);c.closePath()
  if(!overlay){c.fillStyle='#edece4';c.fill()}
  c.strokeStyle='#214c40';c.lineWidth=mini?.58:.145;c.stroke()
+ if(f<0){
+  c.save()
+  c.fillStyle='#92a7a9'
+  for(const b of garageBays){
+   const w=b.dir?.9:2.14,d=b.dir?2.14:.9
+   c.fillRect(b.x-w,b.z-d,2*w,2*d)
+  }
+  c.strokeStyle='#b27027';c.lineWidth=mini?.38:.14;c.setLineDash([.65,.4])
+  c.beginPath();for(const p of garageTurns)c.lineTo(...p);c.stroke()
+  c.restore()
+ }
  for(let {x,X,z,Z,k} of walls){
   if(k==='door')continue
   c.fillStyle=k==='lift'?'#5080a4':k==='shaft'?'#998b75':'#204d40'
@@ -80,7 +91,9 @@ function drawFloor(c,f,overlay,mini=false){
  if(f<=0){c.fillStyle='#b9945c55';c.beginPath();c.moveTo(12.63,-4.1);c.lineTo(24.82,-4.1);c.lineTo(28,1.03);c.lineTo(12.63,1.85);c.closePath();c.fill()}
 }
 function renderPlan(){
- const f=+$('mapFloor').value,n=Math.min(f+1,4),img=sheets[n],overlay=$('underlay').checked
+ const f=+$('mapFloor').value,n=Math.min(f+1,4),img=sheets[n],overlay=f>=0&&$('underlay').checked
+ $('underlay').parentElement.hidden=f<0
+ $('sheetNum').textContent=f<0?'Паркинг · 22 места · 906 м²':''
  const [x,z,w,h]=extent(f),c=planCanvas.getContext('2d')
  planCanvas.width=26*w;planCanvas.height=26*h
  c.fillStyle='#fafbf8';c.fillRect(0,0,w*26,h*26)
@@ -110,8 +123,8 @@ planCanvas.onclick=e=>{
  roomSpot='production';$('spotChoice').value='production';planDlg.close()
 }
 function allowedSpot(f,spot){
- if(f<0)return ['stairs','central','west','production','lift','ramp'].includes(spot)
- if(spot==='ramp')return false
+ if(f<0)return ['stairs','central','west','production','technical','lift','ramp'].includes(spot)
+ if(spot==='ramp'||spot==='technical')return false
  return spot!=='hall'||f===0
 }
 function updateFloor(){
@@ -130,6 +143,7 @@ function updateFloor(){
  if(inside){
   $('floorChoice').value=f
   if($('spotChoice').dataset.floor!==String(f)){
+   $('spotChoice').querySelector('[value="production"]').textContent=f<0?'Паркинг':'Основной зал'
    for(const option of $('spotChoice').options)option.hidden=option.disabled=!allowedSpot(f,option.value)
    $('spotChoice').dataset.floor=f
    if(!allowedSpot(f,roomSpot))roomSpot='production'

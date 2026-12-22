@@ -1,5 +1,5 @@
 import * as T from '../studio/three.js'
-import {layerMesh} from './plan.js'
+import {layerMesh} from './plan.js?v=garage1'
 
 function surface(emit){
  const positions=[],colors=[]

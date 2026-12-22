@@ -50,10 +50,10 @@ aside button{font-size:21px;width:42px;padding:0}#status{top:50%;left:50%;transf
 <footer><nav id="cuts"><button>Срез</button><button>Один этаж</button><button>Раздвинуть</button></nav><nav id="places" aria-label="Точки прогулки"><button>Вход</button><button>Парковка</button><button>Сад</button><button>Двор</button></nav><nav aria-label="Ракурс" id="views"><button>Фасад</button><button>Вход</button><button>Двор</button><button>Сверху</button></nav>
 <nav aria-label="Освещение" id="lights"><button>Утро</button><button>День</button><button>Закат</button><button>Ночь</button></nav></footer>
 <script src="../geometry.js"></script><script src="../mesh.js"></script>
-<script src="../walk.js"></script>
+<script src="../walk.js?v=garage1"></script>
 <script src="../office.js"></script>
 <script type="module">
-import('./scene.js?v=v3').catch(e=>{
+import('./scene.js?v=garage1').catch(e=>{
  console.error(e)
  const status=document.querySelector('#status')
  status.hidden=false
