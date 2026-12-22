@@ -20,16 +20,34 @@ aside button{font-size:21px;width:42px;padding:0}#status{top:50%;left:50%;transf
 [hidden]{display:none!important}
 @media(max-width:780px){footer{flex-direction:column;gap:7px;bottom:max(12px,env(safe-area-inset-bottom))}button,a{padding:0 12px;font-size:13px}.brand{font-size:7px}aside{right:10px;top:auto;bottom:128px;transform:none}aside button{width:37px;height:38px}}
 @media(max-height:550px){footer{flex-direction:row;bottom:5px;gap:5px}button{font-size:12px;padding:0 8px;height:35px}aside{bottom:58px}.brand{font-size:7px}}
+#walk{background:#17463b;color:white;pointer-events:auto;margin-left:auto;padding:0 20px}
+#walk:hover{background:#245e50}
+#places,#pad,#hint,.walking #views,.walking aside{display:none}
+.walking #places,.walking #pad,.walking #hint{display:flex}
+#pad{position:fixed;left:4%;bottom:36px;width:106px;height:106px;background:#102f2c66;border:1px solid #fffa;border-radius:50%;align-items:center;justify-content:center;touch-action:none;user-select:none}
+#pad span{border-radius:50%;background:#fffdf6;width:39%;height:39%;box-shadow:0 3px 8px #0003;pointer-events:none}
+#hint,#inside{position:fixed;left:50%;transform:translateX(-50%);background:#183d36dc;color:white;border-radius:24px;white-space:nowrap}
+#hint{bottom:90px;pointer-events:none;padding:8px 15px;font-size:12px}
+#inside{top:17%}
+@media(max-width:1000px){#pad{bottom:152px;width:92px;height:92px}#hint{bottom:128px}}
+@media(max-width:780px){#walk{padding:0 13px}.walking #hint{display:none}.walking footer{gap:6px}#pad{bottom:135px}}
+@media(max-width:525px){header .brand{font-size:6px;padding:6px 8px}header a{padding:0 10px}#walk,header a{font-size:12px}}
+@media(max-width:365px){header .brand span+span{display:none}}
+@media(max-height:550px){#pad{bottom:68px;width:80px;height:80px}.walking #hint{display:none}#inside{top:25%}}
 </style></head>
 <body><canvas aria-label="Домбирабад. Перетащите для поворота, прокрутите для приближения"></canvas>
-<header><div class="brand" aria-label="Grand Astra"><span></span><span></span></div><a href="../#real/2,2.1251,43.5,1,0">← К реализму</a></header>
+<header><div class="brand" aria-label="Grand Astra"><span></span><span></span></div><button id="walk" aria-pressed="false">Прогулка</button><a href="../#real/2,2.1251,43.5,1,0">← К реализму</a></header>
 <div id="status" role="status">Готовим вид на Домбирабад…</div>
 <aside><button aria-label="Приблизить">+</button><button aria-label="Исходный вид">↺</button><button aria-label="Отдалить">−</button></aside>
-<footer><nav aria-label="Ракурс" id="views"><button>Фасад</button><button>Вход</button><button>Двор</button><button>Сверху</button></nav>
+<div id="pad" aria-label="Джойстик движения"><span></span></div>
+<div id="hint">WASD — идти · Потяните для обзора · Shift — быстрее</div>
+<a id="inside" href="../#walk/f1/21.15,-6.53,-1.01,0,1.68/0" hidden>Войти в здание ↗</a>
+<footer><nav id="places" aria-label="Точки прогулки"><button>Вход</button><button>Парковка</button><button>Сад</button><button>Двор</button></nav><nav aria-label="Ракурс" id="views"><button>Фасад</button><button>Вход</button><button>Двор</button><button>Сверху</button></nav>
 <nav aria-label="Освещение" id="lights"><button>Утро</button><button>День</button><button>Закат</button><button>Ночь</button></nav></footer>
 <script src="../geometry.js"></script><script src="../mesh.js"></script>
+<script src="../walk.js"></script>
 <script type="module">
-import('./scene.js').catch(e=>{
+import('./scene.js?v=walk1').catch(e=>{
  console.error(e)
  const status=document.querySelector('#status')
  status.hidden=false

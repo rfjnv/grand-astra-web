@@ -1,6 +1,13 @@
 // Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
+import {promenade} from './promenade.js'
 import * as T from './three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
+let savedZoom=1
+const points=new Map(),tour=promenade(request,()=>{
+ if(tour.active){savedZoom=camera.zoom;camera.zoom=1}
+ else camera.zoom=savedZoom
+ resize()
+},points)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -165,6 +172,7 @@ for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
  const w=8+rand()*5,d=7+rand()*5,h=4+Math.floor(rand()*3)*3
  const c=['#e8d6bb','#d0c3ae','#d7d0c7'][Math.floor(rand()*3)]
  const roof=['#898889','#9d9084','#978177'][Math.floor(rand()*3)]
+ tour.houses.push([x,z,w,d])
  const ring=[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]
  for(let k=0;k<4;k++){
   const [a,b]=ring[k],[u,v]=ring[(k+1)%4]
@@ -222,6 +230,7 @@ function instance(list,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
 function plant(x,z,h,shrub=false){
  if(!shrub&&doorCoordsLocal(x,z)<-7&&Math.hypot(x,z)>38)h*=.8
  const radius=h*(shrub?.79:.24+rand()*.09)
+ if(!shrub)tour.post.push([x,z,.28+h*.016])
  if(!shrub)instance(branches,'#73604a',x,h*.32-.38,z,h*.03,h*.68,h*.03)
  instance(shades,'#ffffff',x,shrub?-.29:-.28,z,radius*3,radius*3,1,-PI/2)
  const tone=['#87934b','#607e3d','#718344','#93a650'][Math.floor(rand()*4)]
@@ -277,13 +286,16 @@ const times=[
 let state,view,time,raf=0
 function render(){
  raf=0
- const [angle,eye,target,x,z,distance]=state
- camera.position.set(x+sin(angle)*distance,eye,z+cos(angle)*distance)
- camera.lookAt(x,view===3?target:eye,z)
- camera.updateProjectionMatrix()
- if(view!==3)camera.projectionMatrix.elements[9]-=camera.projectionMatrix.elements[5]*(eye-target)/distance
- camera.projectionMatrix.elements[9]+=innerWidth<780?.09:.05
- camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+ if(tour.active)tour.update(camera)
+ else{
+  const [angle,eye,target,x,z,distance]=state
+  camera.position.set(x+sin(angle)*distance,eye,z+cos(angle)*distance)
+  camera.lookAt(x,view===3?target:eye,z)
+  camera.updateProjectionMatrix()
+  if(view!==3)camera.projectionMatrix.elements[9]-=camera.projectionMatrix.elements[5]*(eye-target)/distance
+  camera.projectionMatrix.elements[9]+=innerWidth<780?.09:.05
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+ }
  sky.position.copy(camera.position)
  renderer.render(scene,camera)
  status.hidden=true
@@ -313,16 +325,18 @@ function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2300000/(w*h))))
  renderer.setSize(w,h,false)
- camera.aspect=w/h;camera.fov=2*Math.atan(Math.max(.358,.331/camera.aspect))*180/PI;request()
+ camera.near=tour.active?.055:.35
+ camera.aspect=w/h;camera.fov=tour.active?(w<h?79:63):2*Math.atan(Math.max(.358,.331/camera.aspect))*180/PI;request()
 }
-function zoom(k){camera.zoom=T.MathUtils.clamp(camera.zoom*k,.64,3.6);request()}
-const points=new Map(),gap=()=>{const [a,b]=points.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+function zoom(k){if(tour.active)return;camera.zoom=T.MathUtils.clamp(camera.zoom*k,.64,3.6);request()}
+const gap=()=>{const [a,b]=points.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,e)}
 canvas.onlostpointercapture=e=>points.delete(e.pointerId)
 canvas.onpointermove=e=>{
  const prev=points.get(e.pointerId)
  if(!prev)return
  const d=points.size===2?gap():0;points.set(e.pointerId,e)
+ if(tour.active)return tour.look(e.clientX-prev.clientX,e.clientY-prev.clientY)
  if(d)return zoom(gap()/d)
  state[0]-=(e.clientX-prev.clientX)*5/innerWidth/camera.zoom
  if(view===1)state[0]=T.MathUtils.clamp(state[0],1.26,3.02)
@@ -337,3 +351,4 @@ const [plus,home,minus]=document.querySelectorAll('aside button')
 plus.onclick=()=>zoom(1.2);minus.onclick=()=>zoom(1/1.2);home.onclick=()=>{camera.zoom=1;setView(0)}
 addEventListener('resize',resize)
 resize();setView(0);setTime(2)
+if(location.hash==='#walk')tour.toggle(true)
