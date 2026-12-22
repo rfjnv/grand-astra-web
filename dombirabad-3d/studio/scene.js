@@ -1,3 +1,4 @@
+import {finishes,streetscape,house} from './district.js'
 // Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
 import {vehicles} from './vehicles.js'
 import {promenade} from './promenade.js'
@@ -52,7 +53,7 @@ sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.normalBias=.035
 sun.shadow.bias=-.00017
 scene.add(sun,sun.target,fill)
-// Local stone, road and turf relief in metre-based UV coordinates.
+// Local stone relief in metre-based UV coordinates.
 function grain(scale){
  const bytes=new Uint8Array(256*256)
  for(let i=0;i<bytes.length;i++)bytes[i]=95+rand()*60+10*sin(i*.02454+sin((i>>8)*.098))
@@ -69,8 +70,10 @@ function material(key,props){
  batches[key]={position:[],color:[],uv:[]}
 }
 material('stone',{roughness:.8,bumpMap:grain(.63),bumpScale:.012})
-material('road',{roughness:.91,bumpMap:grain(.4),bumpScale:.035})
-material('grass',{roughness:1,bumpMap:grain(1.3),bumpScale:.047})
+material('road',{roughness:.91})
+material('grass',{roughness:1})
+// Retain the original seed offset for the building and garden.
+seed=1438976560
 material('metal',{roughness:.38,metalness:.42})
 material('cars',{roughness:.25,metalness:.34})
 material('alloy',{roughness:.29,metalness:.48,emissive:0x393d42})
@@ -96,6 +99,8 @@ for(const key of ['cars','autoGlass']){
 material('glass',{roughness:.105,metalness:.76,envMapIntensity:1.55})
 material('warm',{roughness:.18,metalness:.72,envMapIntensity:1.4})
 material('town',{roughness:.88})
+material('litWindow',{roughness:.36})
+finishes(material,materials)
 // Seamless limestone mottling with fine pores. Keep the landscape seed independent.
 function limestone(){
  const size=512,bytes=new Uint8Array(size*size*4)
@@ -126,7 +131,8 @@ function limestone(){
 materials.stone.map=limestone()
 materials.stone.bumpScale=.004
 // Keep texture scale tied to the model, and wash the entry piers at night.
-for(const key of ['stone','road','grass']){
+{
+ const key='stone'
  const mat=materials[key]
  mat.customProgramCacheKey=()=>key
  mat.onBeforeCompile=shader=>{
@@ -135,8 +141,7 @@ for(const key of ['stone','road','grass']){
   shader.fragmentShader='varying vec3 worldPt;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 p=worldPt;
    float grain=fract(sin(dot(floor(p*83.),vec3(67.13,13.17,36.27)))*3675.);
-   float patches=sin(p.x*1.3+cos(p.z))*sin(p.z*.91+p.x*.32);
-   ${key==='stone'?`
+
    outgoingLight*=.99+.02*grain;
    vec2 delta=p.xz-vec2(17.734,-16.35);
    float u=dot(delta,vec2(.513,.859));
@@ -148,9 +153,6 @@ for(const key of ['stone','road','grass']){
     float band=exp(-abs(p.y-5.04)*3.4);
     outgoingLight+=vec3(1.,.57,.25)*dusk*(wash*.84+band*.57);
    }
-   `:`
-   outgoingLight*=.91+grain*.18+patches*${key==='grass'?'.16':'.045'};
-   `}
    #include <opaque_fragment>
   `)
  }
@@ -256,7 +258,13 @@ for(let i=0;i<faces.length;i++){
   tone=rand()<.5?'#707b83':'#596973'
  }else if(g==='vehicles')continue
  else if(c===lawn)key='grass'
- else if(g==='landscape'||g==='site')key='road'
+ else if(g==='landscape'||g==='site'){
+  if(c==='#c4bfaf')continue // the paving shader includes these joints
+  if(c===path||c==='#d6c8b3'||c==='#999996')key='paving'
+  else if(c==='#dbd6c9'||c==='#d6d1c2')key='sidewalk'
+  else if(['#65676a','#787b7c','#57595c'].includes(c))key='road'
+  else key='town'
+ }
  else if(color(c).r<.13)key='metal'
  polygon(key,tone,p)
 }
@@ -268,13 +276,15 @@ function tile(x,z,w,d,y,c,key='town'){
 tile(-79,-79,158,158,-.46,'#708151','grass')
 for(const [a,b] of [[-82,-18],[23,71]]){
  for(const [l,r,c] of [[0,1.8,'#cec8b8'],[1.8,10.2,'#65676a'],[10.2,11.7,'#d6d1c2']])
-  polygon('road',c,[street(a,-.325,l),street(a,-.325,r),street(b,-.325,r),street(b,-.325,l)])
- for(let k=a;k<b;k+=4)polygon('road','#eeeae0',[street(k,-.31,5.95),street(k,-.31,6.05),street(k+1.7,-.31,6.05),street(k+1.7,-.31,5.95)])
+  polygon(l===1.8?'road':'sidewalk',c,[street(a,-.325,l),street(a,-.325,r),street(b,-.325,r),street(b,-.325,l)])
+ for(let k=a;k<b;k+=4)polygon('town','#eeeae0',[street(k,-.31,5.95),street(k,-.31,6.05),street(k+1.7,-.31,6.05),street(k+1.7,-.31,5.95)])
 }
 for(const [l,r] of [[-56,-18],[23,52]]){
- polygon('road','#b6b3a2',[street(l,-.335,-4),street(l,-.335,0),street(r,-.335,0),street(r,-.335,-4)])
+ polygon('sidewalk','#b6b3a2',[street(l,-.335,-4),street(l,-.335,0),street(r,-.335,0),street(r,-.335,-4)])
 }
 const plantLater=[]
+const distantTrees=[]
+streetscape(polygon,street,distantTrees)
 for(let j=-45;j<55;j+=7){
  const [x,,z]=street(j,0,14)
  if(j< -3||j>25)plantLater.push([x,z,9])
@@ -287,16 +297,8 @@ for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
  const c=['#e8d6bb','#d0c3ae','#d7d0c7'][Math.floor(rand()*3)]
  const roof=['#898889','#9d9084','#978177'][Math.floor(rand()*3)]
  tour.houses.push([x,z,w,d])
- const ring=[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]
- for(let k=0;k<4;k++){
-  const [a,b]=ring[k],[u,v]=ring[(k+1)%4]
-  polygon('town',c,[[a,-.5,b],[u,-.5,v],[u,h,v],[a,h,b]])
-  polygon('town',roof,[[a,h,b],[u,h,v],[x+w/2,h+1.9,z+d/2]])
-  for(let t=.2;t<1;t+=.3)for(let y=1;y<h-1;y+=3){
-   const point=(s,Y)=>[a+s*(u-a)+(v-b)*.003,Y,b+s*(v-b)-(u-a)*.003]
-   polygon('town','#535b5e',[point(t,y),point(t+.115,y),point(t+.115,y+1.6),point(t,y+1.6)])
-  }
- }
+ const ring=[[x,0,z],[x+w,0,z],[x+w,0,z+d],[x,0,z+d]]
+ house(polygon,ring,h,c,roof)
 }
 function doorCoordsLocal(x,z){return (x-F[1][0])*edges[1].b-(z-F[1][1])*edges[1].a}
 for(const [key,data] of Object.entries(batches)){
@@ -324,7 +326,7 @@ for(const [key,data] of Object.entries(batches)){
   }
  }
  const mesh=new T.Mesh(geo,materials[key])
- mesh.castShadow=key!=='road'&&key!=='grass'
+ mesh.castShadow=!['road','grass','paving','sidewalk'].includes(key)
  if(['glass','warm','stone','metal'].includes(key))mesh.layers.set(1)
  mesh.receiveShadow=true
  scene.add(mesh)
@@ -435,6 +437,7 @@ for(const [u,d,h] of [[-1,32,10],[6,34,12],[15,31,9],[22,35,14]]){
 for(let x=-26;x<-16;x+=.84)plant(x,-17.3,.58+rand()*.36,true)
 for(let x=-9;x<-.9;x+=.7)plant(x,-23,.68+rand()*.32,true)
 for(const [x,z] of [[-8,12],[2,14],[10,15],[18,16],[23,12],[-4,-33],[2,-32],[-12,-36]])plant(x,z,10+rand()*5)
+for(const args of distantTrees)plant(...args)
 for(const [x,z,a,L,W] of cars){
  instance(shades,'#ffffff',x,-.281,z,L*3.05,W*3.9,1,-PI/2,0,-a)
  for(const u of [-L*.61,L*.61])for(const v of [W-.09,.09-W])
@@ -510,6 +513,7 @@ function setTime(i){
  const u=sky.material.uniforms
  u.sun.value.copy(sun.position).normalize();u.high.value.set(high);u.tint.value.set(tint);u.night.value=+night
  scene.fog=new T.FogExp2(night?0x19283e:high,night?.0044:.0032)
+ materials.litWindow.emissive.set(0xffb669).multiplyScalar(night?.81:i===2?.06:0)
  materials.warm.emissive.set(0xffb269).multiplyScalar(night?1.38:i===2?.037:0)
  materials.glass.emissive.set(night?0x101925:0x000000)
  renderer.toneMappingExposure=exposure;renderer.shadowMap.needsUpdate=true;request()
