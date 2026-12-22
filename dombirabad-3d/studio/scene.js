@@ -1,4 +1,5 @@
 // Three.js r169 (MIT, see LICENSE-three.txt). Read the shared survey mesh without mutating it.
+import {vehicles} from './vehicles.js'
 import {promenade} from './promenade.js'
 import * as T from './three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
@@ -71,7 +72,27 @@ material('stone',{roughness:.8,bumpMap:grain(.63),bumpScale:.012})
 material('road',{roughness:.91,bumpMap:grain(.4),bumpScale:.035})
 material('grass',{roughness:1,bumpMap:grain(1.3),bumpScale:.047})
 material('metal',{roughness:.38,metalness:.42})
-material('cars',{roughness:.23,metalness:.38})
+material('cars',{roughness:.25,metalness:.34})
+material('alloy',{roughness:.29,metalness:.48,emissive:0x393d42})
+material('trim',{roughness:.72})
+material('led',{emissive:0xd4ecff,emissiveIntensity:.68})
+material('autoGlass',{roughness:.14,metalness:.67})
+for(const key of ['cars','autoGlass']){
+ const mat=materials[key]
+ mat.customProgramCacheKey=()=>key
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.horizon={value:skyMap}
+  shader.uniforms.skyTint=sky.material.uniforms.tint
+  shader.fragmentShader='uniform sampler2D horizon;uniform vec3 skyTint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 viewRay=normalize(vViewPosition);
+   vec3 mirrorRay=inverseTransformDirection(reflect(-viewRay,normal),viewMatrix);
+   vec3 cityLight=texture2D(horizon,vec2(.82+atan(mirrorRay.x,mirrorRay.z)*.63662,clamp(.41+.68*mirrorRay.y,.09,.98)),1.7).rgb*skyTint;
+   float grazing=pow(1.-abs(dot(viewRay,normal)),3.);
+   outgoingLight=outgoingLight*${key==='cars'?'.96':'.46'}+cityLight*(${key==='cars'?'.04':'.24'}+.43*grazing);
+   #include <opaque_fragment>
+  `)
+ }
+}
 material('glass',{roughness:.105,metalness:.76,envMapIntensity:1.55})
 material('warm',{roughness:.18,metalness:.72,envMapIntensity:1.4})
 material('town',{roughness:.88})
@@ -233,12 +254,14 @@ for(let i=0;i<faces.length;i++){
  if(m===1||m===2){
   key=m===2||rand()<.29?'warm':'glass'
   tone=rand()<.5?'#707b83':'#596973'
- }else if(g==='vehicles')key='cars'
+ }else if(g==='vehicles')continue
  else if(c===lawn)key='grass'
  else if(g==='landscape'||g==='site')key='road'
  else if(color(c).r<.13)key='metal'
  polygon(key,tone,p)
 }
+const cars=obstacles.filter(([x,z])=>bays.some(([u,v])=>x===u&&z===v))
+vehicles(polygon,cars)
 function tile(x,z,w,d,y,c,key='town'){
  polygon(key,c,[[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]])
 }
@@ -283,6 +306,23 @@ for(const [key,data] of Object.entries(batches)){
   values.length=0
  }
  geo.computeVertexNormals()
+ // Average adjacent glass facets across the curved windscreen.
+ if(key==='autoGlass'){
+  const {position,normal}=geo.attributes,groups=new Map()
+  for(let j=0;j<position.count;j++){
+   const id=new T.Vector3().fromBufferAttribute(position,j).toArray().join(',')
+   if(!groups.has(id))groups.set(id,[])
+   groups.get(id).push(j)
+  }
+  for(const indices of groups.values()){
+   const normals=indices.map(j=>new T.Vector3().fromBufferAttribute(normal,j))
+   indices.forEach((j,k)=>{
+    const avg=new T.Vector3()
+    for(const n of normals)if(n.dot(normals[k])>.85)avg.add(n)
+    avg.normalize();normal.setXYZ(j,avg.x,avg.y,avg.z)
+   })
+  }
+ }
  const mesh=new T.Mesh(geo,materials[key])
  mesh.castShadow=key!=='road'&&key!=='grass'
  if(['glass','warm','stone','metal'].includes(key))mesh.layers.set(1)
@@ -297,18 +337,28 @@ function paint(fn){
  return texture
 }
 const twigs=paint(ctx=>{
- for(let k=0;k<12;k++){
-  const a=rand()*PI*2
-  ctx.save();ctx.translate(128,128);ctx.rotate(a)
-  ctx.strokeStyle='#826c49';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,90);ctx.stroke()
-  for(let j=0;j<23;j++){
-   const v=145+rand()*110
-   ctx.fillStyle='rgb('+v+','+v+','+v+')'
-   ctx.beginPath();ctx.ellipse((rand()-.5)*49,rand()*95,5+rand()*4,10+rand()*9,rand()*PI,0,PI*2);ctx.fill()
+ // Branchlets with alternating tapered leaves and a lighter midrib.
+ ctx.translate(128,128)
+ for(let i=0;i<13;i++){
+  ctx.save()
+  ctx.rotate(i*2.4+rand()*.35)
+  const length=65+rand()*45
+  ctx.strokeStyle='#8e7754';ctx.lineWidth=1.6
+  ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-8,length*.6,0,length);ctx.stroke()
+  for(let j=0;j<21;j++){
+   const y=9+(length-9)*(j+rand())/21
+   const v=165+rand()*90,l=12+rand()*13,w=l*(.23+.12*rand())
+   ctx.save();ctx.translate(-3,y);ctx.rotate((j%2?1:-1)*(.42+rand()*1.12))
+   ctx.fillStyle='rgb('+v+','+v+','+(v*.87)+')'
+   ctx.beginPath();ctx.moveTo(0,0)
+   ctx.bezierCurveTo(w,.15*l,w,.58*l,0,l)
+   ctx.bezierCurveTo(-w,.66*l,-w,.26*l,0,0);ctx.fill()
+   ctx.fillStyle='#ffffff40';ctx.fillRect(-.4,0,.8,l*.82);ctx.restore()
   }
   ctx.restore()
  }
 })
+twigs.anisotropy=2
 const shade=paint(ctx=>{
  const grad=ctx.createRadialGradient(128,128,0,128,128,128)
  grad.addColorStop(0,'#120f09b0');grad.addColorStop(.45,'#1a180f58');grad.addColorStop(1,'#15140800')
@@ -319,23 +369,50 @@ function instance(list,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
  obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(rx,ry,rz)
  obj.updateMatrix();list.push([obj.matrix.clone(),color(c)])
 }
+function limb(start,end,radius){
+ const dir=end.clone().sub(start)
+ obj.position.lerpVectors(start,end,.5)
+ obj.scale.set(radius,dir.length()+.012,radius)
+ obj.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
+ obj.updateMatrix()
+ branches.push([obj.matrix.clone(),color('#86735c')])
+}
 function plant(x,z,h,shrub=false){
  if(!shrub&&doorCoordsLocal(x,z)<-7&&Math.hypot(x,z)>38)h*=.8
- const radius=h*(shrub?.79:.24+rand()*.09)
- if(!shrub)tour.post.push([x,z,.28+h*.016])
- if(!shrub)instance(branches,'#73604a',x,h*.32-.38,z,h*.03,h*.68,h*.03)
+ const radius=h*(shrub?.78:.21+rand()*.15)
+ const close=h<9&&!shrub
+ const base=new T.Vector3(x,-.34,z)
+ const fork=base.clone().add(new T.Vector3((rand()-.5)*h*.04,h*(.26+rand()*.09),(rand()-.5)*h*.04))
+ if(!shrub){
+  tour.post.push([x,z,.28+h*.016])
+  limb(base,fork,h*.044)
+ }
  instance(shades,'#ffffff',x,shrub?-.29:-.28,z,radius*3,radius*3,1,-PI/2)
- const tone=['#87934b','#607e3d','#718344','#93a650'][Math.floor(rand()*4)]
- const count=shrub?9:h>9?33:46
+ const tone=color(['#a4b95e','#789e50','#8dab57','#b5bd5a','#7c9d61'][Math.floor(rand()*5)])
+ const count=shrub?4:close?12:8
  for(let j=0;j<count;j++){
-  const a=2.4*j,r=rand(),d=radius*Math.sqrt(1-r*r)*(.35+rand()*.63)
-  const px=x+cos(a)*d,pz=z+sin(a)*d,y=h*((shrub?.34:.48)+r*.48)-.33
-  const size=radius*(.8+rand()*.66)
-  if(j%4===0&&!shrub){
-   const start=h*.3-.33,dy=y-start
-   instance(branches,'#55432f',(x+px)/2,(y+start)/2,(z+pz)/2,h*.011,Math.hypot(dy,d),h*.011,0,-a,-Math.atan2(d,dy))
+  const a=2.4*j+rand()*.72,t=(j+rand())/count
+  const reach=radius*Math.sqrt(1-t*t)*(.54+.49*rand())
+  const tip=new T.Vector3(x+reach*cos(a),h*((shrub?.23:.48)+t*.42+rand()*.1)-.33,z+reach*sin(a))
+  const root=fork.clone().lerp(new T.Vector3(x,h*.69,z),t*.78)
+  const elbow=root.clone().lerp(tip,.48)
+  elbow.x+=sin(a)*radius*.11
+  elbow.z-=cos(a)*radius*.11
+  elbow.y-=.044*h
+  if(!shrub){
+   if(!j)limb(fork,new T.Vector3(x,h*.69,z),h*.026)
+   limb(root,elbow,h*.014)
+   limb(elbow,tip,h*.01)
   }
-  for(let n=0;n<2;n++)instance(leaves,color(tone).multiplyScalar(.61+r*.6+rand()*.26),px,y,pz,size,size,1,rand()*1.6-.8,a+n*PI/2,rand()*PI)
+  const clusters=shrub?4:close?6:4
+  for(let k=0;k<clusters;k++){
+   const theta=2.4*k+a,dist=k===0?0:radius*(.14+.31*rand())
+   const p=tip.clone().add(new T.Vector3(dist*cos(theta),dist*(rand()-.32),dist*sin(theta)))
+   if(close&&k)limb(tip,p,h*.0045)
+   const size=radius*(close?.57+rand()*.51:.85+rand()*.64)
+   const leaf=tone.clone().multiplyScalar(.73+t*.62+rand()*.42)
+   for(let n=0;n<2;n++)instance(leaves,leaf,p.x,p.y,p.z,size,size,1,rand()*1.9-.95,theta+n*PI/2,rand()*PI)
+  }
  }
 }
 for(const args of plantLater)plant(...args)
@@ -358,15 +435,25 @@ for(const [u,d,h] of [[-1,32,10],[6,34,12],[15,31,9],[22,35,14]]){
 for(let x=-26;x<-16;x+=.84)plant(x,-17.3,.58+rand()*.36,true)
 for(let x=-9;x<-.9;x+=.7)plant(x,-23,.68+rand()*.32,true)
 for(const [x,z] of [[-8,12],[2,14],[10,15],[18,16],[23,12],[-4,-33],[2,-32],[-12,-36]])plant(x,z,10+rand()*5)
-for(const [x,z,a] of bays)if(obstacles.some(p=>p[0]===x&&p[1]===z))
- instance(shades,'#ffffff',x,-.289,z,6,3.2,1,-PI/2,0,-a)
+for(const [x,z,a,L,W] of cars){
+ instance(shades,'#ffffff',x,-.281,z,L*3.05,W*3.9,1,-PI/2,0,-a)
+ for(const u of [-L*.61,L*.61])for(const v of [W-.09,.09-W])
+  instance(shades,'#ffffff',x+u*cos(a)-v*sin(a),-.278,z+u*sin(a)+v*cos(a),.95,.59,1,-PI/2,0,-a)
+}
 function populate(data,geo,mat,shadow=true){
  const batch=new T.InstancedMesh(geo,mat,data.length)
  data.forEach(([matrix,c],i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,c)})
  batch.castShadow=shadow;batch.receiveShadow=shadow;scene.add(batch)
 }
-populate(branches,new T.CylinderGeometry(.28,.6,1,7),new T.MeshLambertMaterial())
-populate(leaves,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:twigs,alphaTest:.41,side:T.DoubleSide}))
+const bark=paint(ctx=>{
+ ctx.fillStyle='#d8cebf';ctx.fillRect(0,0,256,256)
+ for(let i=0;i<900;i++){
+  ctx.fillStyle=rand()<.5?'#5e473945':'#ffefcf60'
+  ctx.fillRect(rand()*256,rand()*256,1+rand()*4,rand()*60)
+ }
+})
+populate(branches,new T.CylinderGeometry(.31,.54,1,9),new T.MeshLambertMaterial({map:bark}))
+populate(leaves,new T.PlaneGeometry(),new T.MeshLambertMaterial({map:twigs,alphaTest:.36,side:T.DoubleSide,emissive:0x60772c,emissiveMap:twigs,emissiveIntensity:.18}))
 populate(shades,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}),false)
 camera.layers.enable(1)
 const presets=[
