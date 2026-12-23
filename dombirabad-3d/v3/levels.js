@@ -59,12 +59,20 @@ export function buildLevels(scene){
   }
   return plans.get(f)
  }
+ const slider=surface(face=>{
+  for(let i=floorStarts[8];i<walkFaces.length;i++){
+   const [g,tone,pts]=walkFaces[i]
+   if(g==='roofDoor')face(tone,...pts)
+  }
+ })
+ slider.visible=false;scene.add(slider)
  function room(f){
   if(!rooms.has(f)){
    const mesh=surface(face=>{
     const start=floorStarts[f+1],end=floorStarts[f+2]??walkFaces.length
     for(let i=start;i<end;i++){
-     const [,tone,pts]=walkFaces[i]
+     const [group,tone,pts]=walkFaces[i]
+     if(group==='roofDoor')continue
      face(tone,...pts)
     }
    })
@@ -85,6 +93,7 @@ export function buildLevels(scene){
  }
  function show(mode,f){
   for(const obj of [...plans.values(),...rooms.values(),desks,glass])obj.visible=false
+  slider.visible=mode==='room'&&f>=6
   if(!mode)return
   const stack=mode==='stack',inside=mode==='room'
   if(inside){
@@ -107,5 +116,5 @@ export function buildLevels(scene){
   for(const [i,obj] of plans)if(obj.visible)obj.position.y=gap*(i+1)
   desks.position.y=glass.position.y=datum(f)+gap*(f+1)
  }
- return {plans,show,valid,spawn,spread}
+ return {plans,show,valid,spawn,spread,slider}
 }

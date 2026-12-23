@@ -5,7 +5,7 @@ import {vehicles} from '../studio/vehicles.js'
 import {promenade,smoothTurn} from './promenade.js?v=soft1'
 import * as T from '../studio/three.js'
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status')
-import {buildLevels} from './levels.js?v=route1'
+import {buildLevels} from './levels.js?v=shelter1'
 const points=new Map(),tour=promenade(request,points)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
@@ -559,7 +559,7 @@ function sync(){
  $('walk').setAttribute('aria-pressed',tour.active)
  $('walk').textContent=room?'К плану':tour.active?'К обзору':'Прогулка'
  $('label').textContent=title(level)+' · '+(level>=0?'+':'')+datum(level).toFixed(2).replace('.',',')+' м'
- $('help').textContent=room?(level===7?'Спуск у шахты':level===6?'На кровлю — по лестнице у лифта':'Прогулка'):cut==='stack'?'Выберите этаж':'Нажмите на план для входа'
+ $('help').textContent=room?(level===7?'Спуск под козырьком':level===6?'На кровлю — по лестнице у лифта':'Прогулка'):cut==='stack'?'Выберите этаж':'Нажмите на план для входа'
  $('furn').hidden=level<=0||level===7
  $('enter').hidden=room
  $('enter').textContent=level===7?'На кровлю →':level<0?'В подвал →':'На этаж →'
@@ -635,7 +635,7 @@ function change(next,pose){
 }
 function spot(){
  if(level===6)return [13.2,-12.26,0,.24]
- if(level===7)return [14.38,-11.05,0,-.52]
+ if(level===7)return roofView.slice()
  if(level<0)return [-14.47,-1.55,1.02,-.15]
  return model.spawn(level,level===0?21:-3,level===0?-6.5:-10)||model.spawn(level,8,-6)
 }
@@ -710,6 +710,7 @@ function render(){
  camera.fov=tour.active?(ratio<1?79:63):39
  if(tour.active){
   tour.update(camera)
+  if(model.slider.visible)model.slider.position.z=roofDoorSlide()
   if(mode==='room'){
    if(!indoor()){
     const pose=[walker.x,walker.z,walker.heading,walker.tilt]

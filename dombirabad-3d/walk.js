@@ -262,46 +262,85 @@ function floorPlan(f){
  return {poly,walls,active,cols,fixtures}
 }
 for(let f=-1;f<7;f++)floors[f]=floorPlan(f)
-// Section G–Zh: the flight beside the lift reaches +37.10. The hood is schematic.
+// Concept enclosure around the existing stair and lift shaft on section G–Zh.
 const roofStair=cores[0]
-const roofShaft={x:12.82,X:15.18,z:-9.85,Z:-7.49,k:'shaft'}
-floors[7]={poly:F,cols:[],fixtures:[],active:[0],walls:[roofShaft]}
+const roofEntry={x:12.25,X:15.42,z:-16.04,Z:-7.28,left:-12.19,right:-10.65}
+const roofView=[8.45,-10.35,1.33,.025]
+const roofWalls=(()=>{
+ const {x,X,z,Z,left,right}=roofEntry
+ return [
+  {x,X:x+.17,z,Z:left},{x,X:x+.17,z:right,Z},
+  {x:X-.17,X,z,Z},{x:x+.17,X:X-.17,z,Z:z+.16},
+  {x:x+.17,X:X-.17,z:-10.02,Z,k:'shaft'}
+ ]
+})()
+floors[7]={poly:F,cols:[],fixtures:[],active:[0],walls:roofWalls}
+function roofDoorSlide(){
+ if(walker.height<datum(7)+.4)return 0
+ const {x,left,right}=roofEntry
+ const d=Math.hypot(walker.x-x,Math.max(left-walker.z,walker.z-right,0))
+ const t=clampWalk((2.05-d)/1.39,0,1)
+ return 1.65*t*t*(3-2*t)
+}
 function roofBlocked(x,z){
  const c=roofStair
  if(F.some((a,i)=>distanceSq(x,z,a,F[(i+1)%F.length])<.61**2))return true
- if(x>roofShaft.x-.22&&x<roofShaft.X+.22&&z>roofShaft.z-.22&&z<roofShaft.Z+.22)return true
+ if(roofWalls.some(b=>x>b.x-.21&&x<b.X+.21&&z>b.z-.21&&z<b.Z+.21))return true
  if(z>=c.z-.22&&z<c.toe+.22&&x>c.x-.22&&x<c.X+.22){
   if(z<c.toe-.34||x<c.mid+.2||x>c.X-.2)return true
  }
  return false
 }
-function roofDetails(emit,parapet=true){
- const {x,X,z,Z}=roofShaft,h=datum(7),stone=0xd3c8b8,metal=0x36434a
- function box(a,b,u,v,l,r,c){
+function roofDetails(emit,parapet=true,leaf=emit){
+ const {x,X,z,Z,left,right}=roofEntry,h=datum(7)
+ const stone=0xe0d0bb,metal=0x363b3d,trim=0x656568
+ function box(a,b,u,v,l,r,c,send=emit){
   const p=[[a,h+l,u],[b,h+l,u],[b,h+l,v],[a,h+l,v]],q=p.map(([i,,j])=>[i,h+r,j])
-  emit(c,...q)
-  p.forEach((w,i)=>{const j=(i+1)%4;emit(c,w,p[j],q[j],q[i])})
+  send(c,...q.slice().reverse());send(c,...p)
+  p.forEach((w,i)=>{const j=(i+1)%4;send(c,w,q[i],q[j],p[j])})
  }
  if(parapet)for(const {P,L} of edges){
   emit(stone,P(0,h),P(L,h),P(L,H),P(0,H))
   emit(0xece2d1,P(0,H),P(L,H),P(L,H,-.32),P(0,H,-.32))
   emit(0xb6ac9c,P(0,h,-.32),P(L,h,-.32),P(L,H,-.32),P(0,H,-.32))
  }
- box(x,X,z,Z,0,1.61,stone)
- box(x-.14,X+.14,z-.14,Z+.14,1.61,1.72,metal)
- const rim=[[x-.14,z-.14],[X+.14,z-.14],[X+.14,Z+.14],[x-.14,Z+.14]]
- rim.forEach(([a,b],i)=>{const [u,v]=rim[(i+1)%4];emit(i%2?0x615f5a:0x807e74,[a,h+1.72,b],[u,h+1.72,v],[(x+X)/2,h+2.23,(z+Z)/2])})
- const c=roofStair
- function rail(a,b,u,v){
-  const n=Math.ceil(Math.hypot(u-a,v-b)/1.1)
-  for(let j=0;j<=n;j++){
-   const i=a+(u-a)*j/n,k=b+(v-b)*j/n
-   box(i-.025,i+.025,k-.025,k+.025,0,1.09,metal)
-  }
-  for(const y of [.48,1.09])box(a-.03,u+.03,b-.03,v+.03,y,y+.055,metal)
+ for(const b of roofWalls)box(b.x,b.X,b.z,b.Z,0,2.58,stone)
+ box(x,x+.17,left,right,2.21,2.58,stone)
+ // Concealed ceiling, sloped standing-seam cap and a separate drip edge.
+ box(x-.14,X+.14,z-.13,Z+.16,2.58,2.71,metal)
+ const cap=(a,b,l,r,c)=>{
+  const top=(i,j,k)=>[i,h+k+(X+.14-i)*.045,j]
+  const p=[[a,z-.13],[b,z-.13],[b,Z+.16],[a,Z+.16]]
+  emit(c,...p.map(([i,j])=>top(i,j,r)).reverse())
+  p.forEach(([i,j],n)=>{const [u,v]=p[(n+1)%4];emit(c,top(i,j,l),top(i,j,r),top(u,v,r),top(u,v,l))})
  }
- rail(c.x,c.z,c.x,c.toe);rail(c.X,c.z,c.X,c.toe)
- rail(c.x,c.toe,c.mid,c.toe)
+ cap(x-.14,X+.14,2.54,2.72,0x595c5b)
+ for(let i=0;i<=6;i++)cap(x-.13+i*.57,x-.11+i*.57,2.72,2.748,0x747775)
+ box(x-1.47,x,left-.33,right+.33,2.34,2.45,metal)
+ box(x-1.36,x-.07,left-.23,right+.23,2.32,2.34,0xc7ad85)
+ box(x-1.28,x-1.24,left-.16,right+.16,2.306,2.32,0xffecc3)
+ box(x-.09,x+.18,left-.09,right+.09,2.16,2.3,metal)
+ for(const u of [left,right])box(x-.04,x+.19,u-.04,u+.04,0,2.16,metal)
+ box(x-.11,x-.05,left-.03,right+.03,.008,2.15,metal,leaf)
+ for(const a of [x-.118,x-.048]){
+  box(a,a+.006,left+.07,right-.07,.09,2.07,0x50575a,leaf)
+  box(a-.002,a+.009,left+.16,right-.16,1.39,1.91,0x233844,leaf)
+  box(a-.023,a+.025,left+.14,left+.18,.81,1.24,0xb9b7ac,leaf)
+ }
+ box(x+.52,X-.52,-11.56,-11.37,2.52,2.58,0xffedc8)
+ // Shadow joints and louvres over the shaft.
+ for(const u of [x-.018,X+.002]){
+  const v=u<x?u-.055:u+.055
+  box(u,u+.016,-9.51,-7.79,1.41,2.23,metal)
+  for(let i=0;i<8;i++)box(Math.min(u,v),Math.max(u,v)+.016,-9.48,-7.82,1.45+i*.1,1.48+i*.1,trim)
+  for(const j of [-14.41,-12.77,-10.02,-8.62])box(u,u+.016,j,j+.016,.04,2.58,0xb9aa95)
+ }
+ box(X,X+.025,-15.64,-10.55,1.72,2.29,metal)
+ for(let j=0;j<4;j++)box(X+.025,X+.036,-15.59+j*1.26,-14.4+j*1.26,1.77,2.24,0x455861)
+ // Guard the unused half of the opening inside the landing.
+ const c=roofStair
+ for(const a of [c.x,c.mid])box(a-.025,a+.025,c.toe-.02,c.toe+.03,0,1.09,metal)
+ for(const y of [.48,1.09])box(c.x-.03,c.mid+.03,c.toe-.03,c.toe+.03,y,y+.055,metal)
 }
 // Transfers at landings keep the approved exterior skin unchanged.
 const yardLinks=[
@@ -387,7 +426,7 @@ function accessible(x,z){
 function roomAt(f,spot){
  let x,z,h=0,t=-.07
  if(f===7){
-  Object.assign(walker,{x:14.38,z:-11.05,height:datum(7)+1.68,heading:0,tilt:-.52,step:0})
+  Object.assign(walker,{x:roofView[0],z:roofView[1],height:datum(7)+1.68,heading:roofView[2],tilt:roofView[3],step:0})
   return
  }
  if(f===-1&&['park','garden','street','hall'].includes(spot))spot='production'
@@ -475,7 +514,8 @@ function construct(){
    for(const v of [z,toe])scenery('#b9b5ae',[x,underside,v],[X,underside,v],[X,y,v],[x,y,v])
   }
   if(f===7){
-   roofDetails((c,...pts)=>scenery('#'+c.toString(16).padStart(6,'0'),...pts))
+   const surface=group=>(c,...pts)=>surroundings.push([group,'#'+c.toString(16).padStart(6,'0'),pts,6])
+   roofDetails(surface('context'),true,surface('roofDoor'))
    break
   }
   for(let b of plan.walls){
@@ -695,6 +735,7 @@ function walkRaster(w,h,{rows:[R,U,D],f,near},mirror=null){
   if(n<floorStarts[0]&&!outsideVisible&&walkFaces[n][0]!=='gateLiner')continue
   if(n<walkPrimitives.length&&((walkHidden(walkFaces[n][0],interior)&&!(doors&&walkFaces[n][0]==='frontGlass'))||n>=floorStarts[0]&&(n<lower||n>=upper)))continue
   let {v,m,rgb,has}=walkPrimitives[n]||office[n-walkPrimitives.length]
+  if(walkFaces[n]?.[0]==='roofDoor')v=v.map(([x,y,z,...uv])=>[x,y,z+roofDoorSlide(),...uv])
   if(lift&&(n>=rollingGate.start&&n<rollingGate.end||walkFaces[n]?.[0]==='gateLiner')){
    v=raisedPanel(v,lift)
    if(!v)continue

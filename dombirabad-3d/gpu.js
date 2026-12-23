@@ -34,7 +34,7 @@ function renderer(canvas){
  shader(gl.VERTEX_SHADER,`
  attribute vec3 pos,rgb,uvw;
  uniform mat4 camera;
- uniform float officeMode,gateRise;
+ uniform float officeMode,gateRise,doorSlide;
  attribute vec3 origin,dims,tint;
  attribute vec4 corner;
  varying vec3 world,coord,base;
@@ -42,7 +42,7 @@ function renderer(canvas){
  world=origin+corner.xyz*dims;world.y+=officeMode;
  coord=vec3(0.,0.,8.);base=tint*corner.w;
  }
- if(uvw.z<-.5){coord.z=uvw.z< -1.5?10.:-1.;world.y+=gateRise;}
+ if(uvw.z< -2.5){coord.z=9.;world.z+=doorSlide;}else if(uvw.z<-.5){coord.z=uvw.z< -1.5?10.:-1.;world.y+=gateRise;}
  if(officeMode<0.)world=pos*origin.z+vec3(origin.x,0.,origin.y);
  gl_Position=camera*vec4(world,1.);}
  `)
@@ -153,6 +153,7 @@ function renderer(canvas){
   if((g==='portals'||g==='context')&&p.every(v=>v[1]===2.22))kind=7.5 // horizontal housing
   if(g==='shutter')kind=-1
   if(g==='gateLiner')kind=-2
+  if(g==='roofDoor')kind=-3
   if(kind===1||kind===2)kind+=glassSide(g)*.1
   let rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
   for(let j=2;j<p.length;j++)for(let t of [0,j-1,j]){
@@ -262,6 +263,7 @@ function renderer(canvas){
   gl.uniform1f(gl.getUniformLocation(program,'dayMode'),daylight?1:0)
   gl.uniform4f(eye,0,0,0,0)
   gl.uniform1f(gateRise,walking?gateLift():0)
+  gl.uniform1f(gl.getUniformLocation(program,'doorSlide'),walking?roofDoorSlide():0)
   if(walking&&!indoor())mirrors(w,h,project)
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   if(walking){gl.uniformMatrix4fv(matrix,false,project.mat);if(seeStreet())for(const [first,num] of batches[Number(hideFacade())])gl.drawArrays(gl.TRIANGLES,first,num);

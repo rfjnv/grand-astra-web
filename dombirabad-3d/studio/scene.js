@@ -253,6 +253,7 @@ for(let i=0;i<faces.length;i++){
  else if(color(c).r<.13)key='metal'
  polygon(key,tone,p)
 }
+roofDetails((tone,...p)=>polygon('stone',tone,p),false)
 const cars=obstacles.filter(([x,z])=>bays.some(([u,v])=>x===u&&z===v))
 vehicles(polygon,cars)
 function tile(x,z,w,d,y,c,key='town'){
